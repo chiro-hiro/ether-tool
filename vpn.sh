@@ -34,8 +34,10 @@ touch "$ZSHRC"
 
 append_if_missing() {
   local line="$1"
-  if ! grep -qF "$line" "$ZSHRC"; then
-    printf '\n%s' "$line" >> "$ZSHRC"
+  if ! grep -qxF "$line" "$ZSHRC"; then
+    # Ensure existing content ends with a newline before appending
+    [[ -s "$ZSHRC" ]] && [[ "$(tail -c 1 "$ZSHRC")" != "" ]] && echo "" >> "$ZSHRC"
+    echo "$line" >> "$ZSHRC"
     echo "Added: $line"
   else
     echo "Already present: $line"
@@ -45,9 +47,6 @@ append_if_missing() {
 append_if_missing "export PATH=\"$(brew --prefix)/bin:\$PATH\""
 append_if_missing 'alias vpn-on="sudo wg-quick up"'
 append_if_missing 'alias vpn-off="sudo wg-quick down"'
-
-# Ensure file ends with a newline
-sed -i '' -e '$a\' "$ZSHRC" 2>/dev/null || true
 
 echo ""
 echo "Done. Run 'source ~/.zshrc' or open a new terminal to apply changes."
