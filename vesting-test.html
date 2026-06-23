@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Token Vesting Schedule</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: #0f172a;
+            color: #e2e8f0;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 8px;
+            font-size: 1.8rem;
+            color: #f8fafc;
+        }
+        .subtitle {
+            text-align: center;
+            color: #94a3b8;
+            margin-bottom: 32px;
+            font-size: 0.95rem;
+        }
+        .card {
+            background: #1e293b;
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid #334155;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        input {
+            background: #0f172a;
+            border: 1px solid #475569;
+            border-radius: 8px;
+            padding: 10px 14px;
+            color: #f1f5f9;
+            font-size: 0.95rem;
+            font-family: 'Courier New', monospace;
+            transition: border-color 0.2s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 28px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: block;
+            margin: 0 auto;
+        }
+        button:hover {
+            background: #2563eb;
+            transform: translateY(-1px);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .summary-item {
+            background: #0f172a;
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid #334155;
+        }
+        .summary-value {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #3b82f6;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+        }
+        .summary-label {
+            font-size: 0.8rem;
+            color: #94a3b8;
+            margin-top: 4px;
+            text-transform: uppercase;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 8px;
+        }
+        thead th {
+            text-align: left;
+            padding: 12px 16px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid #334155;
+        }
+        tbody td {
+            padding: 14px 16px;
+            border-bottom: 1px solid #1e293b;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95rem;
+        }
+        tbody tr:hover {
+            background: #252f47;
+        }
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .month-num {
+            color: #64748b;
+            font-weight: 600;
+            width: 60px;
+        }
+        .date-cell {
+            color: #e2e8f0;
+            width: 140px;
+        }
+        .raw-amount {
+            color: #94a3b8;
+            font-size: 0.85rem;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .raw-amount:hover {
+            white-space: normal;
+            word-break: break-all;
+        }
+        .formatted-amount {
+            color: #4ade80;
+            text-align: right;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        .total-row {
+            background: #0f172a !important;
+            font-weight: 700;
+        }
+        .total-row td {
+            color: #f8fafc;
+            border-top: 2px solid #334155;
+            border-bottom: none;
+        }
+        .total-row .formatted-amount {
+            color: #fbbf24;
+        }
+        .remainder-note {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            margin-top: 12px;
+            font-style: italic;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Token Vesting Schedule</h1>
+        <p class="subtitle">uint256 token with 18 decimals | Split evenly across months with 30-day intervals</p>
+
+        <div class="card">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="amount">Total Amount (wei)</label>
+                    <input type="text" id="amount" value="16072993416666666666666667">
+                </div>
+                <div class="form-group">
+                    <label for="decimals">Decimals</label>
+                    <input type="number" id="decimals" value="18" min="0">
+                </div>
+                <div class="form-group">
+                    <label for="startDate">Start Date</label>
+                    <input type="date" id="startDate" value="2026-07-24">
+                </div>
+                <div class="form-group">
+                    <label for="months">Months</label>
+                    <input type="number" id="months" value="7" min="1">
+                </div>
+                <div class="form-group">
+                    <label for="daysPerMonth">Days Per Month</label>
+                    <input type="number" id="daysPerMonth" value="30" min="1">
+                </div>
+            </div>
+            <button onclick="calculateVesting()">Generate Schedule</button>
+        </div>
+
+        <div id="result" class="hidden">
+            <div class="card">
+                <div class="summary">
+                    <div class="summary-item">
+                        <div class="summary-value" id="sumTotal"></div>
+                        <div class="summary-label">Total (formatted)</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-value" id="sumBase"></div>
+                        <div class="summary-label">Base Per Month</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-value" id="sumRemainder"></div>
+                        <div class="summary-label">Remainder Months</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-value" id="sumEndDate"></div>
+                        <div class="summary-label">Final Release</div>
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Month</th>
+                            <th>Release Date</th>
+                            <th>Raw Amount (wei)</th>
+                            <th style="text-align: right;">Formatted Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scheduleBody"></tbody>
+                </table>
+                <p class="remainder-note" id="remainderNote"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function formatTokenAmount(amount, decimals) {
+            const amountStr = amount.toString();
+            const dec = Number(decimals);
+
+            if (dec === 0) {
+                return BigInt(amountStr).toLocaleString('en-US');
+            }
+
+            // Pad with leading zeros if needed
+            const padded = amountStr.padStart(dec + 1, '0');
+
+            // Split into integer and decimal parts
+            const integerPart = padded.slice(0, -dec);
+            const decimalPart = padded.slice(-dec);
+
+            // Format integer part with commas
+            const formattedInt = BigInt(integerPart).toLocaleString('en-US');
+
+            // Trim trailing zeros from decimal part (optional - keep all 18 for precision)
+            // To show all 18 decimals as requested:
+            return `${formattedInt}.${decimalPart}`;
+        }
+
+        function calculateVesting() {
+            const amountStr = document.getElementById('amount').value.trim();
+            const decimals = parseInt(document.getElementById('decimals').value);
+            const startDateStr = document.getElementById('startDate').value;
+            const months = parseInt(document.getElementById('months').value);
+            const daysPerMonth = parseInt(document.getElementById('daysPerMonth').value);
+
+            if (!amountStr || !startDateStr || months < 1 || daysPerMonth < 1 || decimals < 0) {
+                alert('Please fill in all fields correctly.');
+                return;
+            }
+
+            let totalAmount;
+            try {
+                totalAmount = BigInt(amountStr);
+            } catch (e) {
+                alert('Invalid amount. Please enter a whole number.');
+                return;
+            }
+
+            const baseAmount = totalAmount / BigInt(months);
+            const remainder = totalAmount % BigInt(months);
+
+            const startDate = new Date(startDateStr + 'T00:00:00');
+            const schedule = [];
+            let runningTotal = 0n;
+
+            for (let i = 0; i < months; i++) {
+                const monthAmount = i < Number(remainder) ? baseAmount + 1n : baseAmount;
+                
+                const releaseDate = new Date(startDate);
+                releaseDate.setDate(releaseDate.getDate() + (i * daysPerMonth));
+
+                schedule.push({
+                    month: i + 1,
+                    date: releaseDate,
+                    amount: monthAmount
+                });
+
+                runningTotal += monthAmount;
+            }
+
+            // Render summary
+            document.getElementById('sumTotal').textContent = formatTokenAmount(totalAmount, decimals);
+            document.getElementById('sumBase').textContent = formatTokenAmount(baseAmount, decimals);
+            document.getElementById('sumRemainder').textContent = `${remainder.toString()} month(s)`;
+            document.getElementById('sumEndDate').textContent = formatDate(schedule[months - 1].date);
+
+            // Render table
+            const tbody = document.getElementById('scheduleBody');
+            tbody.innerHTML = '';
+
+            schedule.forEach((item) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="month-num">#${item.month}</td>
+                    <td class="date-cell">${formatDate(item.date)}</td>
+                    <td class="raw-amount" title="${item.amount.toString()}">${item.amount.toString()}</td>
+                    <td class="formatted-amount">${formatTokenAmount(item.amount, decimals)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Total row
+            const totalTr = document.createElement('tr');
+            totalTr.className = 'total-row';
+            totalTr.innerHTML = `
+                <td class="month-num">Total</td>
+                <td class="date-cell">—</td>
+                <td class="raw-amount" title="${runningTotal.toString()}">${runningTotal.toString()}</td>
+                <td class="formatted-amount">${formatTokenAmount(runningTotal, decimals)}</td>
+            `;
+            tbody.appendChild(totalTr);
+
+            // Remainder note
+            const noteEl = document.getElementById('remainderNote');
+            if (remainder > 0n) {
+                const extra = formatTokenAmount(baseAmount + 1n, decimals);
+                const normal = formatTokenAmount(baseAmount, decimals);
+                noteEl.textContent = `First ${remainder} month(s) receive ${extra} (remainder +1). Remaining months receive ${normal}.`;
+            } else {
+                noteEl.textContent = 'Amount divides evenly across all months.';
+            }
+
+            document.getElementById('result').classList.remove('hidden');
+        }
+
+        function formatDate(date) {
+            const options = { year: 'numeric', month: 'short', day: 'numeric' };
+            return date.toLocaleDateString('en-US', options);
+        }
+
+        window.addEventListener('DOMContentLoaded', calculateVesting);
+    </script>
+</body>
+</html>
