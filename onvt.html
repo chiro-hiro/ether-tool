@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ON Vesting · Vault</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0a0c; --bg-elev:#121217; --bg-elev2:#191920; --line:rgba(233,176,75,.14);
+    --line-soft:rgba(255,255,255,.07);
+    --ink:#ECE7DD; --ink-dim:#9b958a; --ink-faint:#6a655c;
+    --gold:#E8B04B; --gold-deep:#b5852f; --gold-soft:rgba(232,176,75,.10);
+    --green:#93c178; --red:#e0796b; --blue:#7fb0d8;
+    --display:'Fraunces',Georgia,serif; --sans:'IBM Plex Sans',sans-serif; --mono:'IBM Plex Mono',monospace;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--ink); font-family:var(--sans);
+    line-height:1.5; -webkit-font-smoothing:antialiased; min-height:100vh;
+    position:relative; overflow-x:hidden;
+  }
+  /* atmosphere: gold gradient mesh + grain */
+  body::before{
+    content:""; position:fixed; inset:0; z-index:-2; pointer-events:none;
+    background:
+      radial-gradient(60% 50% at 78% -5%, rgba(232,176,75,.16), transparent 60%),
+      radial-gradient(45% 40% at 8% 8%, rgba(127,176,216,.06), transparent 55%),
+      radial-gradient(80% 60% at 50% 120%, rgba(232,176,75,.05), transparent 60%);
+  }
+  body::after{
+    content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.035;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 22px 90px}
+
+  /* ── header ── */
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:18px;
+    padding:26px 0 22px;flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:baseline;gap:12px}
+  .brand .mark{
+    font-family:var(--display);font-weight:600;font-size:27px;letter-spacing:-.5px;
+    color:var(--ink);
+  }
+  .brand .mark em{color:var(--gold);font-style:italic}
+  .brand .tag{font-family:var(--mono);font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-faint)}
+  .head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .net{
+    font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--ink-dim);
+    border:1px solid var(--line-soft);border-radius:999px;padding:7px 12px;display:flex;align-items:center;gap:7px;
+  }
+  .net .dot{width:7px;height:7px;border-radius:50%;background:var(--ink-faint);box-shadow:0 0 0 0 rgba(147,193,120,.5)}
+  .net.ok .dot{background:var(--green);animation:pulse 2.4s infinite}
+  .net.bad .dot{background:var(--red)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(147,193,120,.45)}70%{box-shadow:0 0 0 7px rgba(147,193,120,0)}100%{box-shadow:0 0 0 0 rgba(147,193,120,0)}}
+
+  button{font-family:var(--sans);cursor:pointer;border:none;background:none;color:inherit}
+  .btn{
+    font-weight:600;font-size:14px;border-radius:11px;padding:11px 18px;transition:.18s ease;
+    border:1px solid var(--line);background:var(--bg-elev2);color:var(--ink);
+  }
+  .btn:hover:not(:disabled){border-color:var(--gold);transform:translateY(-1px)}
+  .btn.gold{
+    background:linear-gradient(180deg,#f0bd5c,#d59a36);color:#1a1206;border-color:transparent;
+    box-shadow:0 6px 20px -8px rgba(232,176,75,.6);
+  }
+  .btn.gold:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 10px 28px -8px rgba(232,176,75,.7)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .btn.ghost{background:transparent}
+  .btn.sm{font-size:12.5px;padding:8px 13px;border-radius:9px}
+
+  /* ── cards & layout ── */
+  .card{
+    background:linear-gradient(180deg,var(--bg-elev),#101015);
+    border:1px solid var(--line-soft);border-radius:var(--radius);padding:22px;
+  }
+  .reveal{opacity:0;transform:translateY(14px);animation:rise .7s cubic-bezier(.2,.7,.2,1) forwards}
+  @keyframes rise{to{opacity:1;transform:none}}
+
+  /* hero / claim panel */
+  .hero{
+    display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:18px;
+  }
+  @media(max-width:760px){.hero{grid-template-columns:1fr}}
+  .claim-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+  .claim-card::before{content:"";position:absolute;right:-40px;top:-40px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(232,176,75,.18),transparent 70%);pointer-events:none}
+  .eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-deep);margin-bottom:14px}
+  .big-num{font-family:var(--display);font-weight:500;font-size:clamp(38px,6vw,58px);line-height:1;letter-spacing:-1.5px;color:var(--ink);word-break:break-word}
+  .big-num .sym{font-size:.4em;color:var(--gold);font-style:italic;margin-left:.35em;letter-spacing:0}
+  .claim-sub{color:var(--ink-dim);font-size:13.5px;margin-top:12px;min-height:20px}
+  .claim-actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+
+  /* progress ring/bar in the side card */
+  .prog-card{display:flex;flex-direction:column;gap:16px}
+  .prog-head{display:flex;align-items:baseline;justify-content:space-between}
+  .prog-head .pct{font-family:var(--display);font-size:32px;color:var(--gold)}
+  .bar{height:8px;border-radius:99px;background:var(--bg-elev2);overflow:hidden;border:1px solid var(--line-soft)}
+  .bar > i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold-deep),var(--gold));width:0;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+  .prog-meta{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+
+  /* stat grid */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  @media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--bg-elev);border:1px solid var(--line-soft);border-radius:12px;padding:15px 16px}
+  .stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);margin-bottom:9px}
+  .stat .v{font-family:var(--mono);font-size:16px;font-weight:500;color:var(--ink);word-break:break-word}
+  .stat .v small{color:var(--ink-dim);font-size:11px}
+
+  /* section heading */
+  .sec-h{font-family:var(--display);font-weight:500;font-size:21px;letter-spacing:-.4px;margin:30px 0 14px;display:flex;align-items:center;gap:12px}
+  .sec-h::after{content:"";flex:1;height:1px;background:var(--line-soft)}
+
+  /* timeline */
+  .timeline{display:flex;flex-direction:column;gap:2px}
+  .ms{display:grid;grid-template-columns:34px 1fr auto;gap:14px;align-items:center;padding:13px 6px;border-bottom:1px solid var(--line-soft);position:relative}
+  .ms:last-child{border-bottom:none}
+  .ms .node{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink-faint);margin:0 auto;position:relative;background:var(--bg)}
+  .ms.done .node{background:var(--gold);border-color:var(--gold);box-shadow:0 0 0 4px var(--gold-soft)}
+  .ms.open .node{border-color:var(--gold);background:transparent;animation:pulse 2.4s infinite}
+  .ms .when{font-weight:500}
+  .ms .when small{display:block;font-family:var(--mono);font-size:11px;color:var(--ink-faint);margin-top:2px}
+  .ms .amt{font-family:var(--mono);font-size:14px;text-align:right}
+  .ms .amt small{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-top:3px}
+  .badge{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;padding:3px 7px;border-radius:6px;border:1px solid var(--line-soft);color:var(--ink-dim)}
+  .badge.done{color:var(--gold);border-color:var(--line)}
+  .badge.open{color:var(--green);border-color:rgba(147,193,120,.35)}
+  .badge.lock{color:var(--ink-faint)}
+
+  /* details list */
+  .kv{display:grid;grid-template-columns:1fr;gap:0}
+  .kv .row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line-soft);flex-wrap:wrap}
+  .kv .row:last-child{border-bottom:none}
+  .kv .row .k{color:var(--ink-dim);font-size:13.5px}
+  .kv .row .v{font-family:var(--mono);font-size:13px;color:var(--ink);display:flex;align-items:center;gap:8px}
+  .addr{cursor:pointer;transition:.15s}
+  .addr:hover{color:var(--gold)}
+  .ext{color:var(--ink-faint);text-decoration:none;font-size:12px}
+  .ext:hover{color:var(--gold)}
+
+  .note{font-size:12.5px;color:var(--ink-faint);margin-top:14px;line-height:1.6}
+  .note b{color:var(--ink-dim);font-weight:600}
+
+  /* emergency / advanced */
+  details.adv{margin-top:18px;border:1px solid var(--line-soft);border-radius:12px;overflow:hidden}
+  details.adv summary{cursor:pointer;list-style:none;padding:14px 18px;font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);display:flex;justify-content:space-between;align-items:center}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary::after{content:"+";color:var(--ink-faint);font-size:16px}
+  details.adv[open] summary::after{content:"–"}
+  details.adv .body{padding:0 18px 18px;border-top:1px solid var(--line-soft)}
+
+  footer{margin-top:48px;padding-top:22px;border-top:1px solid var(--line-soft);display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--ink-faint)}
+  footer a{color:var(--ink-dim);text-decoration:none}
+  footer a:hover{color:var(--gold)}
+
+  /* toast */
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(140%);transition:transform .4s cubic-bezier(.2,.8,.2,1);z-index:50;max-width:90vw}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  #toast .t{background:#16161c;border:1px solid var(--line);border-radius:11px;padding:13px 18px;font-size:13.5px;display:flex;align-items:center;gap:11px;box-shadow:0 16px 40px -12px rgba(0,0,0,.7)}
+  #toast .t .ic{width:8px;height:8px;border-radius:50%;background:var(--gold);flex:none}
+  #toast.err .t .ic{background:var(--red)} #toast.ok .t .ic{background:var(--green)}
+  #toast a{color:var(--gold);text-decoration:none}
+
+  .muted{color:var(--ink-faint)}
+  .skeleton{color:transparent!important;background:linear-gradient(90deg,var(--bg-elev2),#23232b,var(--bg-elev2));background-size:200% 100%;border-radius:5px;animation:sk 1.3s infinite}
+  @keyframes sk{to{background-position:-200% 0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <span class="mark">ON <em>Vesting</em></span>
+      <span class="tag">Vault Dashboard</span>
+    </div>
+    <div class="head-right">
+      <div id="net" class="net"><span class="dot"></span><span id="netLabel">Ethereum</span></div>
+      <button id="connectBtn" class="btn gold sm">Connect Wallet</button>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="card claim-card reveal" style="animation-delay:.05s">
+      <div>
+        <div class="eyebrow">Claimable now</div>
+        <div class="big-num"><span id="claimable" class="skeleton">0.000000</span><span class="sym" id="sym">ON</span></div>
+        <div class="claim-sub" id="claimSub">Loading on-chain state…</div>
+      </div>
+      <div class="claim-actions">
+        <button id="claimBtn" class="btn gold" disabled>Claim tokens</button>
+        <button id="refreshBtn" class="btn ghost sm">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="card prog-card reveal" style="animation-delay:.12s">
+      <div class="prog-head">
+        <div class="eyebrow" style="margin:0">Vesting progress</div>
+        <div class="pct" id="pct">—</div>
+      </div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="prog-meta"><span id="msDone">— / — milestones</span><span id="progNote">—</span></div>
+      <div class="prog-meta" style="margin-top:-6px"><span id="startLbl">Start —</span><span id="endLbl">End —</span></div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="stats">
+    <div class="stat reveal" style="animation-delay:.16s"><div class="k">Scheduled total</div><div class="v" id="sTotal">—</div></div>
+    <div class="stat reveal" style="animation-delay:.20s"><div class="k">Claimed to date</div><div class="v" id="sClaimed">—</div></div>
+    <div class="stat reveal" style="animation-delay:.24s"><div class="k">In contract now</div><div class="v" id="sRemain">—</div></div>
+    <div class="stat reveal" style="animation-delay:.28s"><div class="k">Per milestone</div><div class="v" id="sPer">—</div></div>
+  </section>
+
+  <!-- TIMELINE -->
+  <h2 class="sec-h">Release schedule</h2>
+  <div class="card reveal" style="animation-delay:.1s">
+    <div class="timeline" id="timeline">
+      <div class="ms"><div class="node"></div><div class="when skeleton">Loading…</div><div class="amt skeleton">—</div></div>
+    </div>
+  </div>
+
+  <!-- DETAILS -->
+  <h2 class="sec-h">Contract</h2>
+  <div class="card reveal" style="animation-delay:.1s">
+    <div class="kv">
+      <div class="row"><span class="k">Vesting contract</span><span class="v"><span class="addr" id="cAddr" data-full="">—</span><a class="ext" id="cLink" target="_blank" rel="noopener">↗ Etherscan</a></span></div>
+      <div class="row"><span class="k">Beneficiary</span><span class="v"><span class="addr" id="bAddr" data-full="">—</span><span id="youTag"></span></span></div>
+      <div class="row"><span class="k">Token</span><span class="v"><span class="addr" id="tAddr" data-full="">—</span><a class="ext" id="tLink" target="_blank" rel="noopener">↗</a></span></div>
+      <div class="row"><span class="k">TGE (token generation)</span><span class="v" id="tge">—</span></div>
+      <div class="row"><span class="k">Vesting start</span><span class="v" id="vStart">—</span></div>
+      <div class="row"><span class="k">Vesting end</span><span class="v" id="vEnd">—</span></div>
+      <div class="row"><span class="k">Milestone cadence</span><span class="v" id="cadence">—</span></div>
+    </div>
+    <div class="note">
+      <b>How it works.</b> Tokens unlock in equal monthly milestones from the start date; the final milestone
+      releases the entire remaining balance (sweeping any rounding dust). Anyone can read this page, but only the
+      <b>beneficiary</b> wallet can <b>claim</b>, and only after the TGE. Funds must be in the contract to be claimable.
+    </div>
+
+    <details class="adv">
+      <summary>Advanced · Emergency withdraw</summary>
+      <div class="body">
+        <div class="note" style="margin-top:14px">
+          <code>emergency()</code> sweeps the full remaining balance to the beneficiary, but is only callable
+          once the schedule is fully vested (after <b>end + one milestone</b>). Use it only if a normal claim is stuck.
+        </div>
+        <button id="emergBtn" class="btn sm" disabled style="margin-top:14px">Emergency withdraw</button>
+        <span id="emergSub" class="muted" style="font-size:12px;margin-left:10px"></span>
+      </div>
+    </details>
+  </div>
+
+  <footer>
+    <span>ON Vesting Vault · read-only via public RPC · claims via your wallet</span>
+    <span id="clock">—</span>
+  </footer>
+</div>
+
+<div id="toast"><div class="t"><span class="ic"></span><span id="toastMsg"></span></div></div>
+
+<script>
+"use strict";
+const ADDR = "0x67ac36bB4aFbA2D35A0989076fff7bCf32f0fC20";
+const CHAIN_ID = 1n;
+const EXPLORER = "https://etherscan.io";
+const READ_RPCS = [
+  "https://ethereum-rpc.publicnode.com",
+  "https://cloudflare-eth.com",
+  "https://eth.llamarpc.com",
+  "https://rpc.ankr.com/eth",
+];
+const VESTING_ABI = [
+  "function getVestingDetail() view returns (tuple(address contractAddress,address beneficiary,uint64 start,uint64 end,uint64 milestoneDuration,uint64 milestoneClaimed,uint256 milestoneReleaseAmount,uint256 unlockedAtTGE,uint256 totalClaimed,uint256 balanceClaimable,uint256 balanceRemain) detail)",
+  "function getTimeTGE() view returns (uint64)",
+  "function isTGE() view returns (bool)",
+  "function claim()",
+  "function emergency()",
+];
+const ERC20_ABI = [
+  "function symbol() view returns (string)",
+  "function decimals() view returns (uint8)",
+];
+
+let TOKEN = { symbol: "ON", decimals: 18, address: null };
+let STATE = null;          // last loaded snapshot
+let readContract = null;   // contract bound to a working public RPC
+let account = null;        // connected wallet address (checksummed) or null
+let walletChainOk = false;
+
+/* ───────── helpers ───────── */
+const $ = (id) => document.getElementById(id);
+const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
+function fmt(wei, maxFrac = 6) {
+  try {
+    const s = ethers.formatUnits(wei ?? 0n, TOKEN.decimals);
+    let [i, f = ""] = s.split(".");
+    const ig = BigInt(i).toLocaleString("en-US");
+    f = f.slice(0, maxFrac).replace(/0+$/, "");
+    return f ? ig + "." + f : ig;
+  } catch { return "0"; }
+}
+const fmtFull = (wei) => { try { return ethers.formatUnits(wei ?? 0n, TOKEN.decimals); } catch { return "0"; } };
+function fmtDate(sec) {
+  const d = new Date(Number(sec) * 1000);
+  const mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()];
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(d.getUTCDate())} ${mo} ${d.getUTCFullYear()}`;
+}
+const fmtTime = (sec) => { const d = new Date(Number(sec) * 1000); const p = (n)=>String(n).padStart(2,"0"); return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`; };
+function toast(msg, kind = "") {
+  const t = $("toast"); $("toastMsg").innerHTML = msg; t.className = "show " + kind;
+  clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = ""), kind === "ok" ? 6500 : 5000);
+}
+function copy(text){ navigator.clipboard?.writeText(text); toast("Copied " + short(text), "ok"); }
+
+/* ───────── read layer (no wallet needed) ───────── */
+async function getReadContract() {
+  if (readContract) return readContract;
+  for (const url of READ_RPCS) {
+    try {
+      const p = new ethers.JsonRpcProvider(url, 1, { staticNetwork: true });
+      await p.getBlockNumber();
+      readContract = new ethers.Contract(ADDR, VESTING_ABI, p);
+      readContract._provider = p;
+      return readContract;
+    } catch (_) { /* next */ }
+  }
+  if (window.ethereum) {
+    const bp = new ethers.BrowserProvider(window.ethereum);
+    readContract = new ethers.Contract(ADDR, VESTING_ABI, bp);
+    readContract._provider = bp;
+    return readContract;
+  }
+  throw new Error("No reachable Ethereum RPC");
+}
+
+async function loadTokenMeta(provider, tokenAddr) {
+  TOKEN.address = tokenAddr;
+  try {
+    const t = new ethers.Contract(tokenAddr, ERC20_ABI, provider);
+    const [sym, dec] = await Promise.all([t.symbol(), t.decimals()]);
+    TOKEN.symbol = sym; TOKEN.decimals = Number(dec);
+  } catch { /* keep ON/18 defaults */ }
+}
+
+async function refresh() {
+  try {
+    const c = await getReadContract();
+    const [d, tge, isTGE] = await Promise.all([c.getVestingDetail(), c.getTimeTGE(), c.isTGE()]);
+    if (!TOKEN.address || TOKEN.address.toLowerCase() !== d.token?.toLowerCase()) {
+      // token address lives in the detail tuple via getToken; read once
+    }
+    // token address from a dedicated call (not in detail tuple)
+    if (!TOKEN.address) {
+      try {
+        const tokAddr = await new ethers.Contract(ADDR, ["function getToken() view returns (address)"], c._provider).getToken();
+        await loadTokenMeta(c._provider, tokAddr);
+      } catch {}
+    }
+    STATE = {
+      contract: d.contractAddress, beneficiary: d.beneficiary,
+      start: d.start, end: d.end, milestoneDuration: d.milestoneDuration,
+      milestoneClaimed: d.milestoneClaimed, per: d.milestoneReleaseAmount,
+      unlockedAtTGE: d.unlockedAtTGE, totalClaimed: d.totalClaimed,
+      claimable: d.balanceClaimable, remaining: d.balanceRemain,
+      tge, isTGE,
+    };
+    render();
+  } catch (e) {
+    console.error(e);
+    $("claimSub").innerHTML = "<span style='color:var(--red)'>Could not reach an Ethereum RPC. Try Refresh.</span>";
+  }
+}
+
+/* ───────── render ───────── */
+function render() {
+  if (!STATE) return;
+  const s = STATE, now = Math.floor(Date.now() / 1000);
+  const start = Number(s.start), end = Number(s.end), msDur = Number(s.milestoneDuration);
+  const count = msDur > 0 ? Math.round((end - start) / msDur) : 0;
+  const scheduledTotal = s.per * BigInt(count) + s.unlockedAtTGE;
+
+  // claimable + symbol
+  $("sym").textContent = TOKEN.symbol;
+  const cl = $("claimable"); cl.classList.remove("skeleton");
+  cl.textContent = fmt(s.claimable); cl.title = fmtFull(s.claimable) + " " + TOKEN.symbol;
+
+  // progress
+  const frac = end > start ? Math.min(1, Math.max(0, (now - start) / (end - start))) : (now >= end ? 1 : 0);
+  $("pct").textContent = Math.round(frac * 100) + "%";
+  $("barFill").style.width = (frac * 100).toFixed(1) + "%";
+  let unlockedByTime = 0;
+  if (now >= end) unlockedByTime = count;
+  else if (now > start && msDur > 0) unlockedByTime = Math.min(count, Math.floor((now - start) / msDur));
+  $("msDone").textContent = `${Number(s.milestoneClaimed)} claimed · ${unlockedByTime}/${count} unlocked`;
+  $("startLbl").textContent = "Start " + fmtDate(start);
+  $("endLbl").textContent = "End " + fmtDate(end);
+  $("progNote").textContent = now < start ? "Not started" : now >= end ? "Fully vested" : "In progress";
+
+  // stats
+  setStat("sTotal", scheduledTotal);
+  setStat("sClaimed", s.totalClaimed);
+  setStat("sRemain", s.remaining);
+  setStat("sPer", s.per);
+
+  // contract details
+  setAddr("cAddr", s.contract); $("cLink").href = `${EXPLORER}/address/${s.contract}`;
+  setAddr("bAddr", s.beneficiary);
+  setAddr("tAddr", TOKEN.address || "—"); $("tLink").href = `${EXPLORER}/token/${TOKEN.address || ""}`;
+  $("tge").textContent = `${fmtDate(s.tge)}, ${fmtTime(s.tge)}`;
+  $("vStart").textContent = `${fmtDate(start)}, ${fmtTime(start)}`;
+  $("vEnd").textContent = `${fmtDate(end)}, ${fmtTime(end)}`;
+  $("cadence").textContent = count > 0 ? `${count} × ${Math.round(msDur / 86400)}-day milestones` : "single unlock";
+
+  // "you" tag on beneficiary
+  $("youTag").innerHTML = (account && account.toLowerCase() === s.beneficiary.toLowerCase())
+    ? '<span class="badge open">You</span>' : "";
+
+  renderTimeline(s, count, now, unlockedByTime);
+  updateActionState();
+}
+function setStat(id, wei) { const el = $(id); el.textContent = fmt(wei) + " "; el.title = fmtFull(wei) + " " + TOKEN.symbol; el.innerHTML = `${fmt(wei)} <small>${TOKEN.symbol}</small>`; }
+function setAddr(id, addr) {
+  const el = $(id); el.textContent = short(addr); el.dataset.full = addr;
+  el.title = addr; el.onclick = () => copy(addr);
+}
+
+function renderTimeline(s, count, now, unlockedByTime) {
+  const start = Number(s.start), msDur = Number(s.milestoneDuration);
+  const claimed = Number(s.milestoneClaimed);
+  const rows = [];
+  if (s.unlockedAtTGE > 0n) {
+    rows.push(rowHTML("TGE unlock", fmtDate(s.tge), s.unlockedAtTGE, now >= Number(s.tge), claimed >= 0 && now >= Number(s.tge)));
+  }
+  for (let i = 1; i <= count; i++) {
+    const when = start + i * msDur;
+    const isLast = i === count;
+    const amt = isLast ? (s.remaining > 0n || s.totalClaimed > 0n ? null : s.per) : s.per; // last = remaining sweep
+    const unlocked = now >= when;
+    const isClaimed = i <= claimed;
+    rows.push(rowHTML(`Milestone ${i}${isLast ? " · final" : ""}`, fmtDate(when), isLast ? null : s.per, unlocked, isClaimed, isLast));
+  }
+  $("timeline").innerHTML = rows.join("");
+}
+function rowHTML(title, date, amtWei, unlocked, claimed, isFinal) {
+  const cls = claimed ? "done" : unlocked ? "open" : "";
+  const badge = claimed ? '<span class="badge done">Claimed</span>'
+    : unlocked ? '<span class="badge open">Claimable</span>'
+    : '<span class="badge lock">Locked</span>';
+  const amt = amtWei === null
+    ? `<div class="amt"><span class="muted">remaining</span><small class="muted">+ dust</small></div>`
+    : `<div class="amt">${fmt(amtWei)} <small>${TOKEN.symbol}</small></div>`;
+  return `<div class="ms ${cls}"><div class="node"></div>
+    <div class="when">${title}<small>${date}${isFinal ? " · sweeps balance" : ""}</small></div>
+    ${amt.replace('<div class="amt">', `<div class="amt">${badge} `)}</div>`;
+}
+
+/* ───────── action gating ───────── */
+function claimReason() {
+  const s = STATE; if (!s) return "Loading…";
+  if (!window.ethereum) return "Install MetaMask to claim";
+  if (!account) return "Connect your wallet to claim";
+  if (!walletChainOk) return "Switch your wallet to Ethereum mainnet";
+  if (account.toLowerCase() !== s.beneficiary.toLowerCase()) return "Connected wallet is not the beneficiary";
+  if (!s.isTGE) return "Vesting has not started yet (pre-TGE)";
+  if (s.remaining === 0n) return "Contract is not funded yet";
+  if (s.claimable === 0n) return "Nothing claimable right now";
+  return null;
+}
+function updateActionState() {
+  const s = STATE; if (!s) return;
+  const reason = claimReason();
+  $("claimBtn").disabled = !!reason;
+  $("claimSub").textContent = reason ? reason : `Ready to claim ${fmt(s.claimable)} ${TOKEN.symbol} as the beneficiary.`;
+
+  // emergency
+  const now = Math.floor(Date.now() / 1000);
+  const canEmerg = account && walletChainOk && account.toLowerCase() === s.beneficiary.toLowerCase()
+    && now >= Number(s.end) + Number(s.milestoneDuration) && s.remaining > 0n;
+  $("emergBtn").disabled = !canEmerg;
+  $("emergSub").textContent = canEmerg ? "Available." :
+    (now < Number(s.end) + Number(s.milestoneDuration) ? "Available after " + fmtDate(Number(s.end) + Number(s.milestoneDuration)) : "");
+}
+
+/* ───────── wallet ───────── */
+async function connect() {
+  if (!window.ethereum) { toast("MetaMask not found. <a href='https://metamask.io' target='_blank'>Install it ↗</a>", "err"); return; }
+  try {
+    const bp = new ethers.BrowserProvider(window.ethereum);
+    await bp.send("eth_requestAccounts", []);
+    await ensureChain(bp);
+    const signer = await bp.getSigner();
+    account = ethers.getAddress(await signer.getAddress());
+    $("connectBtn").textContent = short(account);
+    $("connectBtn").classList.remove("gold");
+    await refresh();
+    toast("Wallet connected", "ok");
+  } catch (e) { toast(prettyErr(e), "err"); }
+}
+async function ensureChain(bp) {
+  const net = await bp.getNetwork();
+  walletChainOk = net.chainId === CHAIN_ID;
+  const nb = $("net");
+  if (walletChainOk) { nb.className = "net ok"; $("netLabel").textContent = "Ethereum Mainnet"; return; }
+  nb.className = "net bad"; $("netLabel").textContent = "Wrong network";
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] });
+    walletChainOk = true; nb.className = "net ok"; $("netLabel").textContent = "Ethereum Mainnet";
+  } catch { toast("Please switch your wallet to Ethereum mainnet", "err"); }
+}
+async function withSigner() {
+  const bp = new ethers.BrowserProvider(window.ethereum);
+  await ensureChain(bp);
+  const signer = await bp.getSigner();
+  account = ethers.getAddress(await signer.getAddress());
+  return new ethers.Contract(ADDR, VESTING_ABI, signer);
+}
+function prettyErr(e) {
+  if (e?.code === "ACTION_REJECTED" || e?.code === 4001) return "Transaction rejected";
+  const m = e?.reason || e?.shortMessage || e?.info?.error?.message || e?.message || "Something went wrong";
+  return m.length > 120 ? m.slice(0, 117) + "…" : m;
+}
+async function sendTx(label, fn) {
+  try {
+    const c = await withSigner();
+    toast(label + " — confirm in your wallet…");
+    const tx = await fn(c);
+    toast(`${label} sent · <a href='${EXPLORER}/tx/${tx.hash}' target='_blank'>view ↗</a>`);
+    await tx.wait();
+    toast(`${label} confirmed ✓`, "ok");
+    readContract = null; // force fresh provider read
+    await refresh();
+  } catch (e) { toast(prettyErr(e), "err"); }
+}
+
+/* ───────── events & boot ───────── */
+$("connectBtn").onclick = connect;
+$("refreshBtn").onclick = () => { readContract = null; refresh(); toast("Refreshing…"); };
+$("claimBtn").onclick = () => { if (!claimReason()) sendTx("Claim", (c) => c.claim()); };
+$("emergBtn").onclick = () => sendTx("Emergency withdraw", (c) => c.emergency());
+$("cLink").href = `${EXPLORER}/address/${ADDR}`;
+
+if (window.ethereum) {
+  window.ethereum.on?.("accountsChanged", (a) => {
+    account = a && a[0] ? ethers.getAddress(a[0]) : null;
+    $("connectBtn").textContent = account ? short(account) : "Connect Wallet";
+    if (!account) $("connectBtn").classList.add("gold");
+    render();
+  });
+  window.ethereum.on?.("chainChanged", () => location.reload());
+}
+
+function tickClock() {
+  const d = new Date();
+  $("clock").textContent = d.toISOString().slice(0, 19).replace("T", " ") + " UTC";
+}
+setInterval(tickClock, 1000); tickClock();
+setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 60000); // gentle auto-refresh
+
+refresh();
+</script>
+</body>
+</html>
