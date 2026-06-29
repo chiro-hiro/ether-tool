@@ -6,26 +6,27 @@
 <title>HD Wallet Derivation Tool</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.5/ethers.umd.min.js"></script>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
 
   :root {
-    --bg-primary: #0a0b0f;
-    --bg-secondary: #12141c;
-    --bg-tertiary: #1a1d2b;
-    --bg-card: #161825;
-    --border: #252840;
-    --border-active: #4f46e5;
-    --text-primary: #e8e9ed;
-    --text-secondary: #8b8fa3;
-    --text-dim: #555873;
-    --accent: #6366f1;
-    --accent-glow: rgba(99, 102, 241, 0.15);
-    --success: #22c55e;
-    --success-dim: rgba(34, 197, 94, 0.12);
-    --warning: #f59e0b;
-    --error: #ef4444;
-    --mono: 'JetBrains Mono', monospace;
-    --sans: 'DM Sans', system-ui, sans-serif;
+    --bg-primary: #0a0a0c;
+    --bg-secondary: #121217;
+    --bg-tertiary: #191920;
+    --bg-card: #121217;
+    --border: rgba(232,176,75,.14);
+    --border-active: #E8B04B;
+    --text-primary: #ECE7DD;
+    --text-secondary: #9b958a;
+    --text-dim: #6a655c;
+    --accent: #E8B04B;
+    --accent-glow: rgba(232,176,75,.12);
+    --success: #93c178;
+    --success-dim: rgba(147,193,120,.12);
+    --warning: #E8B04B;
+    --error: #e0796b;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --display: 'Fraunces', Georgia, serif;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -34,6 +35,7 @@
     background: var(--bg-primary);
     color: var(--text-primary);
     font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
     min-height: 100vh;
     line-height: 1.6;
   }
@@ -52,14 +54,15 @@
   .header-icon {
     width: 56px; height: 56px;
     border-radius: 16px;
-    background: linear-gradient(135deg, var(--accent), #818cf8);
+    background: linear-gradient(135deg, #b5852f, #E8B04B);
     display: inline-flex; align-items: center; justify-content: center;
     margin-bottom: 16px;
     box-shadow: 0 8px 32px var(--accent-glow);
   }
   .header-icon svg { width: 28px; height: 28px; }
   .header h1 {
-    font-size: 26px; font-weight: 700;
+    font-family: var(--display);
+    font-size: 26px; font-weight: 600;
     letter-spacing: -0.02em;
     margin-bottom: 6px;
   }
@@ -149,14 +152,14 @@
   }
   .scan-frame {
     width: 220px; height: 220px;
-    border: 2px solid rgba(99, 102, 241, 0.6);
+    border: 2px solid rgba(232, 176, 75, 0.6);
     border-radius: 16px;
     box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);
     animation: pulse-frame 2s ease-in-out infinite;
   }
   @keyframes pulse-frame {
-    0%, 100% { border-color: rgba(99, 102, 241, 0.4); }
-    50% { border-color: rgba(99, 102, 241, 0.9); }
+    0%, 100% { border-color: rgba(232, 176, 75, 0.4); }
+    50% { border-color: rgba(232, 176, 75, 0.9); }
   }
   .scan-status {
     position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -192,10 +195,10 @@
     display: inline-flex; align-items: center; gap: 6px;
   }
   .btn-primary {
-    background: var(--accent);
-    color: #fff;
+    background: linear-gradient(180deg,#f0bd5c,#d59a36);
+    color: #1a1206;
   }
-  .btn-primary:hover { background: #5558e6; transform: translateY(-1px); }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 24px -6px rgba(232,176,75,.5); }
   .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
   .btn-secondary {
     background: var(--bg-tertiary);
@@ -306,7 +309,7 @@
     border-bottom: 1px solid rgba(37, 40, 64, 0.5);
     vertical-align: middle;
   }
-  tbody tr:hover { background: rgba(99, 102, 241, 0.04); }
+  tbody tr:hover { background: rgba(232, 176, 75, 0.03); }
   .idx {
     color: var(--text-dim);
     font-family: var(--mono);
@@ -344,9 +347,9 @@
     display: none;
   }
   .status.visible { display: flex; align-items: center; gap: 8px; }
-  .status.error { background: rgba(239,68,68,0.1); color: var(--error); border: 1px solid rgba(239,68,68,0.2); }
-  .status.success { background: var(--success-dim); color: var(--success); border: 1px solid rgba(34,197,94,0.2); }
-  .status.info { background: var(--accent-glow); color: #818cf8; border: 1px solid rgba(99,102,241,0.2); }
+  .status.error { background: rgba(224,121,107,0.1); color: var(--error); border: 1px solid rgba(224,121,107,0.2); }
+  .status.success { background: var(--success-dim); color: var(--success); border: 1px solid rgba(147,193,120,0.2); }
+  .status.info { background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(232,176,75,0.2); }
 
   /* Export */
   .export-row {
@@ -357,12 +360,20 @@
   /* Spinner */
   .spinner {
     width: 16px; height: 16px;
-    border: 2px solid transparent;
+    border: 2px solid rgba(232,176,75,.2);
     border-top-color: var(--accent);
     border-radius: 50%;
     animation: spin 0.6s linear infinite;
     display: inline-block;
   }
+
+  /* ── Site Nav ── */
+  .g-nav{position:sticky;top:0;z-index:200;display:flex;align-items:center;height:50px;padding:0 22px;background:rgba(10,10,12,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(232,176,75,.12)}
+  .g-nav-brand{font-family:'Fraunces',Georgia,serif;font-size:15px;font-weight:600;letter-spacing:-.3px;color:#E8B04B;text-decoration:none;flex-shrink:0;margin-right:20px}
+  .g-nav-brand em{font-style:italic}
+  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap}
+  .g-nav-links a{font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;color:#9b958a;text-decoration:none;padding:5px 11px;border-radius:7px;transition:.15s}
+  .g-nav-links a:hover,.g-nav-links a.active{color:#E8B04B;background:rgba(232,176,75,.08)}
   @keyframes spin { to { transform: rotate(360deg); } }
 
   /* Count badge */
@@ -377,6 +388,16 @@
 </style>
 </head>
 <body>
+<nav class="g-nav">
+  <a class="g-nav-brand" href="index.html">ether<em>tools</em></a>
+  <div class="g-nav-links">
+    <a href="index.html">Wallet Validator</a>
+    <a href="qr.html" class="active">QR Connector</a>
+    <a href="vesting-test.html">Vesting Calc</a>
+    <a href="vesting.html">Vesting Dashboard</a>
+    <a href="onvt.html">ON Vault</a>
+  </div>
+</nav>
 <div class="container">
   <!-- Header -->
   <div class="header">

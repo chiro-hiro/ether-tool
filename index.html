@@ -5,32 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ETH Wallet Validator</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@300;400;500;600;700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
 
   :root {
-    --bg-primary: #0a0a0f;
-    --bg-card: #12121a;
-    --bg-card-hover: #181825;
-    --bg-input: #1a1a28;
-    --border: #2a2a3d;
-    --border-active: #6366f1;
-    --text-primary: #e8e8f0;
-    --text-secondary: #8888a8;
-    --text-muted: #555570;
-    --accent: #6366f1;
-    --accent-glow: rgba(99, 102, 241, 0.3);
-    --success: #22c55e;
-    --success-glow: rgba(34, 197, 94, 0.2);
-    --error: #ef4444;
-    --error-glow: rgba(239, 68, 68, 0.2);
-    --warning: #f59e0b;
-    --eth-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
+    --bg-primary: #0a0a0c;
+    --bg-card: #121217;
+    --bg-card-hover: #191920;
+    --bg-input: #16161b;
+    --border: rgba(232,176,75,.14);
+    --border-active: #E8B04B;
+    --text-primary: #ECE7DD;
+    --text-secondary: #9b958a;
+    --text-muted: #6a655c;
+    --accent: #E8B04B;
+    --accent-glow: rgba(232,176,75,.25);
+    --success: #93c178;
+    --success-glow: rgba(147,193,120,.2);
+    --error: #e0796b;
+    --error-glow: rgba(224,121,107,.2);
+    --warning: #E8B04B;
+    --eth-gradient: linear-gradient(135deg, #b5852f 0%, #E8B04B 50%, #f0c870 100%);
+    --display: 'Fraunces', Georgia, serif;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
-    font-family: 'Sora', sans-serif;
+    font-family: 'IBM Plex Sans', sans-serif;
     background: var(--bg-primary);
     color: var(--text-primary);
     min-height: 100vh;
@@ -41,8 +44,8 @@
     position: fixed;
     inset: 0;
     background-image:
-      linear-gradient(rgba(99,102,241,0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(99,102,241,0.03) 1px, transparent 1px);
+      linear-gradient(rgba(232,176,75,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(232,176,75,0.03) 1px, transparent 1px);
     background-size: 60px 60px;
     pointer-events: none;
     z-index: 0;
@@ -54,12 +57,12 @@
     height: 600px;
     border-radius: 50%;
     filter: blur(120px);
-    opacity: 0.15;
+    opacity: 0.12;
     pointer-events: none;
     z-index: 0;
   }
-  .bg-orb-1 { top: -200px; right: -100px; background: #6366f1; }
-  .bg-orb-2 { bottom: -200px; left: -100px; background: #8b5cf6; }
+  .bg-orb-1 { top: -200px; right: -100px; background: #E8B04B; }
+  .bg-orb-2 { bottom: -200px; left: -100px; background: #b5852f; }
 
   .container {
     position: relative;
@@ -95,8 +98,9 @@
   }
 
   .header h1 {
+    font-family: 'Fraunces', Georgia, serif;
     font-size: 28px;
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.5px;
     margin-bottom: 8px;
     background: var(--eth-gradient);
@@ -124,8 +128,8 @@
   .card:nth-child(2) { animation-delay: 0.1s; }
   .card:nth-child(3) { animation-delay: 0.2s; }
   .card:hover {
-    border-color: rgba(99,102,241,0.2);
-    box-shadow: 0 0 40px rgba(99,102,241,0.05);
+    border-color: rgba(232,176,75,0.2);
+    box-shadow: 0 0 40px rgba(232,176,75,0.04);
   }
 
   .card-header {
@@ -138,20 +142,20 @@
     width: 32px;
     height: 32px;
     border-radius: 10px;
-    background: rgba(99,102,241,0.1);
-    border: 1px solid rgba(99,102,241,0.2);
+    background: rgba(232,176,75,0.1);
+    border: 1px solid rgba(232,176,75,0.2);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'IBM Plex Mono', monospace;
     font-size: 13px;
     font-weight: 600;
     color: var(--accent);
     flex-shrink: 0;
   }
   .card-step.done {
-    background: rgba(34,197,94,0.15);
-    border-color: rgba(34,197,94,0.3);
+    background: rgba(147,193,120,0.15);
+    border-color: rgba(147,193,120,0.3);
     color: var(--success);
   }
   .card-title {
@@ -170,7 +174,7 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     margin-bottom: 16px;
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'IBM Plex Mono', monospace;
     font-size: 13px;
     word-break: break-all;
     line-height: 1.5;
@@ -190,9 +194,9 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 12px 24px;
-    border-radius: 12px;
-    font-family: 'Sora', sans-serif;
+    padding: 11px 20px;
+    border-radius: 11px;
+    font-family: 'IBM Plex Sans', sans-serif;
     font-size: 14px;
     font-weight: 600;
     border: none;
@@ -207,13 +211,13 @@
     transform: none !important;
   }
   .btn-primary {
-    background: var(--eth-gradient);
-    color: white;
-    box-shadow: 0 4px 20px var(--accent-glow);
+    background: linear-gradient(180deg,#f0bd5c,#d59a36);
+    color: #1a1206;
+    box-shadow: 0 6px 20px -8px rgba(232,176,75,.6);
   }
   .btn-primary:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: 0 6px 28px rgba(99,102,241,0.4);
+    box-shadow: 0 10px 28px -8px rgba(232,176,75,.7);
   }
   .btn-secondary {
     background: var(--bg-input);
@@ -238,21 +242,21 @@
   }
   textarea, input[type="text"] {
     width: 100%;
-    padding: 14px 16px;
+    padding: 12px 14px;
     background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 10px;
     color: var(--text-primary);
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'IBM Plex Mono', monospace;
     font-size: 13px;
     resize: vertical;
-    transition: border-color 0.3s, box-shadow 0.3s;
+    transition: border-color 0.2s, box-shadow 0.2s;
     outline: none;
     line-height: 1.6;
   }
   textarea:focus, input[type="text"]:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-glow);
+    box-shadow: 0 0 0 3px rgba(232,176,75,.12);
   }
   textarea { min-height: 80px; }
 
@@ -269,18 +273,18 @@
     animation: fadeUp 0.3s ease-out;
   }
   .result-box.success {
-    background: rgba(34,197,94,0.08);
-    border: 1px solid rgba(34,197,94,0.2);
+    background: rgba(147,193,120,0.08);
+    border: 1px solid rgba(147,193,120,0.2);
     color: var(--success);
   }
   .result-box.error {
-    background: rgba(239,68,68,0.08);
-    border: 1px solid rgba(239,68,68,0.2);
+    background: rgba(224,121,107,0.08);
+    border: 1px solid rgba(224,121,107,0.2);
     color: var(--error);
   }
   .result-box.info {
-    background: rgba(99,102,241,0.08);
-    border: 1px solid rgba(99,102,241,0.2);
+    background: rgba(232,176,75,0.08);
+    border: 1px solid rgba(232,176,75,0.2);
     color: var(--accent);
   }
   .result-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
@@ -289,11 +293,11 @@
 
   /* ── Signature Display ── */
   .sig-display {
-    padding: 14px 16px;
+    padding: 12px 14px;
     background: var(--bg-input);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    font-family: 'JetBrains Mono', monospace;
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 10px;
+    font-family: 'IBM Plex Mono', monospace;
     font-size: 11px;
     word-break: break-all;
     color: var(--text-secondary);
@@ -303,7 +307,7 @@
     overflow-y: auto;
   }
   .sig-display .sig-label {
-    font-family: 'Sora', sans-serif;
+    font-family: 'IBM Plex Sans', sans-serif;
     font-size: 10px;
     text-transform: uppercase;
     letter-spacing: 1px;
@@ -338,8 +342,8 @@
   .spinner {
     width: 16px;
     height: 16px;
-    border: 2px solid rgba(255,255,255,0.3);
-    border-top-color: white;
+    border: 2px solid rgba(255,255,255,.15);
+    border-top-color: rgba(232,176,75,.9);
     border-radius: 50%;
     animation: spin 0.6s linear infinite;
     flex-shrink: 0;
@@ -367,13 +371,31 @@
     letter-spacing: 0.5px;
   }
   .badge-offchain {
-    background: rgba(245,158,11,0.12);
+    background: rgba(232,176,75,0.10);
     color: var(--warning);
-    border: 1px solid rgba(245,158,11,0.2);
+    border: 1px solid rgba(232,176,75,0.2);
   }
+
+  /* ── Site Nav ── */
+  .g-nav{position:sticky;top:0;z-index:200;display:flex;align-items:center;height:50px;padding:0 22px;background:rgba(10,10,12,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(232,176,75,.12)}
+  .g-nav-brand{font-family:'Fraunces',Georgia,serif;font-size:15px;font-weight:600;letter-spacing:-.3px;color:#E8B04B;text-decoration:none;flex-shrink:0;margin-right:20px}
+  .g-nav-brand em{font-style:italic}
+  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap}
+  .g-nav-links a{font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;color:#9b958a;text-decoration:none;padding:5px 11px;border-radius:7px;transition:.15s}
+  .g-nav-links a:hover,.g-nav-links a.active{color:#E8B04B;background:rgba(232,176,75,.08)}
 </style>
 </head>
 <body>
+  <nav class="g-nav">
+    <a class="g-nav-brand" href="index.html">ether<em>tools</em></a>
+    <div class="g-nav-links">
+      <a href="index.html" class="active">Wallet Validator</a>
+      <a href="qr.html">QR Connector</a>
+      <a href="vesting-test.html">Vesting Calc</a>
+      <a href="vesting.html">Vesting Dashboard</a>
+      <a href="onvt.html">ON Vault</a>
+    </div>
+  </nav>
   <div class="bg-grid"></div>
   <div class="bg-orb bg-orb-1"></div>
   <div class="bg-orb bg-orb-2"></div>
@@ -486,10 +508,10 @@
           <div class="header">
             <div class="eth-icon">
               <svg viewBox="0 0 256 417" xmlns="http://www.w3.org/2000/svg">
-                <path fill="#8b5cf6" d="M127.961 0l-2.795 9.5v275.668l2.795 2.79 127.962-75.638z"/>
-                <path fill="#a78bfa" d="M127.962 0L0 212.32l127.962 75.639V154.158z"/>
-                <path fill="#8b5cf6" d="M127.961 312.187l-1.575 1.92v98.199l1.575 4.6L256 236.587z"/>
-                <path fill="#a78bfa" d="M127.962 416.905V312.187L0 236.587z"/>
+                <path fill="#E8B04B" d="M127.961 0l-2.795 9.5v275.668l2.795 2.79 127.962-75.638z"/>
+                <path fill="#b5852f" d="M127.962 0L0 212.32l127.962 75.639V154.158z"/>
+                <path fill="#E8B04B" d="M127.961 312.187l-1.575 1.92v98.199l1.575 4.6L256 236.587z"/>
+                <path fill="#b5852f" d="M127.962 416.905V312.187L0 236.587z"/>
               </svg>
             </div>
             <h1>Wallet Validator</h1>
@@ -509,10 +531,10 @@
         <div class="header">
           <div class="eth-icon">
             <svg viewBox="0 0 256 417" xmlns="http://www.w3.org/2000/svg">
-              <path fill="#8b5cf6" d="M127.961 0l-2.795 9.5v275.668l2.795 2.79 127.962-75.638z"/>
-              <path fill="#a78bfa" d="M127.962 0L0 212.32l127.962 75.639V154.158z"/>
-              <path fill="#8b5cf6" d="M127.961 312.187l-1.575 1.92v98.199l1.575 4.6L256 236.587z"/>
-              <path fill="#a78bfa" d="M127.962 416.905V312.187L0 236.587z"/>
+              <path fill="#E8B04B" d="M127.961 0l-2.795 9.5v275.668l2.795 2.79 127.962-75.638z"/>
+              <path fill="#b5852f" d="M127.962 0L0 212.32l127.962 75.639V154.158z"/>
+              <path fill="#E8B04B" d="M127.961 312.187l-1.575 1.92v98.199l1.575 4.6L256 236.587z"/>
+              <path fill="#b5852f" d="M127.962 416.905V312.187L0 236.587z"/>
             </svg>
           </div>
           <h1>Wallet Validator</h1>
