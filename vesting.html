@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Vesting Dashboard</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.15.0/ethers.umd.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -63,13 +63,26 @@
   .summary-card.blue .value { color: var(--blue); }
   .summary-card.yellow .value { color: var(--yellow); }
 
+  /* ── Next Release banner ── */
+  .next-release { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; padding: 14px 16px; margin-bottom: 24px; }
+  .nr-main { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
+  .nr-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--text-muted); font-weight: 600; }
+  .nr-count { font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .nr-times { display: flex; gap: 28px; flex-wrap: wrap; }
+  .nr-time { display: flex; flex-direction: column; gap: 3px; }
+  .nr-zone { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; }
+  .nr-val { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--text); }
+  .nr-who { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-dim); text-align: right; }
+  .nr-who a { color: var(--blue); text-decoration: none; }
+  .nr-who a:hover { color: var(--accent); }
+
   /* ── Table (desktop) ── */
   .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-  .table-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .table-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--border); }
   .table-header h2 { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; }
   .table-header .count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); background: var(--surface2); padding: 3px 8px; border-radius: 5px; }
   .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+  table { width: 100%; border-collapse: collapse; min-width: 1240px; }
   thead th { font-family: 'IBM Plex Mono', monospace; font-size: 9px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; padding: 10px 12px; text-align: left; background: var(--surface2); border-bottom: 1px solid var(--border); white-space: nowrap; position: sticky; top: 0; z-index: 2; }
   tbody tr { border-bottom: 1px solid var(--border); transition: background .15s; }
   tbody tr:hover { background: rgba(110,231,183,0.02); }
@@ -78,9 +91,16 @@
   .mono { font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
   .addr { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--blue); text-decoration: none; transition: color .2s; }
   .addr:hover { color: var(--accent); }
-  .progress-bar { width: 100%; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; min-width: 60px; }
-  .progress-bar .fill { height: 100%; border-radius: 3px; }
-  .fill-green { background: linear-gradient(90deg,#b5852f,#E8B04B); }
+  .progress-bar { width: 100%; height: 5px; background: var(--surface2); border-radius: 3px; overflow: hidden; min-width: 60px; display: flex; }
+  .progress-bar .fill { height: 100%; }
+  /* Vested bar segments: claimed (red) + claimable (green), empty track = unclaimed */
+  .fill-claimed { background: linear-gradient(90deg,#c4574a,#e0796b); }
+  .fill-claimable { background: linear-gradient(90deg,#6f9c58,#93c178); }
+  .legend { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); }
+  .legend i { display: inline-block; width: 10px; height: 6px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  .sw-claimed { background: #e0796b; }
+  .sw-claimable { background: var(--green); }
+  .sw-locked { background: var(--surface2); border: 1px solid var(--border); }
   .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 600; font-family: 'IBM Plex Mono', monospace; }
   .badge-active { background: var(--accent-dim); color: var(--accent); }
   .badge-ended { background: var(--red-dim); color: var(--red); }
@@ -117,7 +137,7 @@
   .g-nav{position:sticky;top:0;z-index:200;display:flex;align-items:center;height:50px;padding:0 22px;background:rgba(10,10,12,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(232,176,75,.12)}
   .g-nav-brand{font-family:'Fraunces',Georgia,serif;font-size:15px;font-weight:600;letter-spacing:-.3px;color:#E8B04B;text-decoration:none;flex-shrink:0;margin-right:20px}
   .g-nav-brand em{font-style:italic}
-  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap}
+  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap;min-width:0}
   .g-nav-links a{font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;color:#9b958a;text-decoration:none;padding:5px 11px;border-radius:7px;transition:.15s}
   .g-nav-links a:hover,.g-nav-links a.active{color:#E8B04B;background:rgba(232,176,75,.08)}
 
@@ -132,15 +152,32 @@
     .summary-card .sub { font-size: 10px; }
     .desktop-table { display: none; }
     .mobile-cards { display: block; }
+    .next-release { gap: 12px; padding: 12px 14px; margin-bottom: 16px; }
+    .nr-times { gap: 8px 20px; }
+    .nr-who { margin-left: 0; width: 100%; text-align: left; }
+  }
+
+  @media (max-width: 640px) {
+    .g-nav{height:46px;padding:0 12px;gap:8px}
+    .g-nav-brand{margin-right:0;font-size:14px}
+    .g-nav-links{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .g-nav-links::-webkit-scrollbar{display:none}
+    .g-nav-links a{white-space:nowrap;font-size:12px;padding:5px 9px}
+    .header { margin-bottom: 26px; }
+    .table-header { padding: 12px 14px; }
+    .mobile-cards { padding: 10px !important; }
+    .rpc-status { font-size: 9px; padding: 8px 12px; line-height: 1.5; }
   }
 
   @media (max-width: 420px) {
-    .container { padding: 12px 8px 32px; }
+    .container { padding: 12px 10px 32px; }
     .header h1 { font-size: 16px; }
     .summary-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
     .summary-card { padding: 10px; border-radius: 8px; }
     .summary-card .value { font-size: 14px; }
     .summary-card .label { font-size: 9px; letter-spacing: 1px; }
+    .nr-count { font-size: 17px; }
+    .nr-val { font-size: 12px; }
     .vcard { padding: 12px; }
     .vcard-val { font-size: 11px; }
   }
@@ -151,12 +188,11 @@
   <a class="g-nav-brand" href="index.html">ether<em>tools</em></a>
   <div class="g-nav-links">
     <a href="index.html">Wallet Validator</a>
-    <a href="qr.html">QR Connector</a>
-    <a href="vesting-test.html">Vesting Calc</a>
     <a href="vesting.html" class="active">Vesting Dashboard</a>
     <a href="onvt.html">ON Vault</a>
   </div>
 </nav>
+<script>(function(){var a=document.querySelector('.g-nav-links a.active');if(a)a.scrollIntoView({inline:'center',block:'nearest'});})();</script>
 <div class="grain"></div>
 <div class="container" id="app"></div>
 
@@ -239,6 +275,46 @@ function fF(v, d) { return parseFloat(ethers.formatUnits(v,d||18)).toLocaleStrin
 function fD(t) { if(!t||t==='0') return '\u2014'; return new Date(Number(t)*1000).toLocaleDateString('en-US',{year:'numeric',month:'short',day:'numeric'}); }
 function gS(s,e) { var n=Math.floor(Date.now()/1000); if(n<Number(s)) return 'pending'; if(n>=Number(e)) return 'ended'; return 'active'; }
 
+/* \u2500\u2500 Date/time in the viewer's timezone and in UTC \u2500\u2500 */
+var DT_OPTS = { year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit', hourCycle:'h23' };
+function fLocal(t) { return new Date(Number(t)*1000).toLocaleString('en-US', DT_OPTS); }
+function fUTC(t) { var o={}; for (var k in DT_OPTS) o[k]=DT_OPTS[k]; o.timeZone='UTC'; return new Date(Number(t)*1000).toLocaleString('en-US', o); }
+function fLocalShort(t) { return new Date(Number(t)*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}); }
+function tzName() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Local'; } catch(e) { return 'Local'; } }
+function tzOffset() {
+  var m = -new Date().getTimezoneOffset(), sign = m < 0 ? '-' : '+';
+  m = Math.abs(m);
+  var h = Math.floor(m/60), mm = m%60;
+  return 'UTC' + sign + h + (mm ? ':' + String(mm).padStart(2,'0') : '');
+}
+function fCountdown(sec) {
+  if (sec <= 0) return 'due now';
+  var d=Math.floor(sec/86400), h=Math.floor((sec%86400)/3600), m=Math.floor((sec%3600)/60), s=Math.floor(sec%60);
+  if (d > 0) return d+'d '+h+'h';
+  if (h > 0) return h+'h '+m+'m';
+  return m+'m '+s+'s';
+}
+
+/* Next milestone unlock for one vesting: milestone i unlocks at start + i*milestoneDuration.
+   Returns a unix timestamp, or 0 when nothing is left to unlock. */
+function nextRelease(v) {
+  var now=Math.floor(Date.now()/1000), s=Number(v.start), e=Number(v.end), dur=Number(v.milestoneDuration);
+  if (!e || now >= e) return 0;
+  if (!dur || dur <= 0) return e;
+  if (now < s) return Math.min(s + dur, e);
+  return Math.min(s + (Math.floor((now - s)/dur) + 1) * dur, e);
+}
+
+var NEXT_TS = 0, NEXT_FIRED = false;
+function tickNext() {
+  var el = document.getElementById('nr-count');
+  if (!el || !NEXT_TS) return;
+  var left = NEXT_TS - Math.floor(Date.now()/1000);
+  el.textContent = fCountdown(left);
+  if (left <= 0 && !NEXT_FIRED) { NEXT_FIRED = true; setTimeout(loadData, 5000); }
+}
+setInterval(tickNext, 1000);
+
 function showLoad(msg, sub) {
   app.innerHTML = '<div class="header"><div class="header-top"><div class="header-dot"></div><h1>Vesting <span>Dashboard</span></h1></div></div>'
     + '<div class="loading-container"><div class="spinner"></div><div class="loading-text">'+(msg||'Loading\u2026')+'</div>'
@@ -248,6 +324,28 @@ function showLoad(msg, sub) {
 function showErr(msg) {
   app.innerHTML = '<div class="header"><div class="header-top"><div class="header-dot"></div><h1>Vesting <span>Dashboard</span></h1></div></div>'
     + '<div class="error-box">Error: '+msg+'<br/><button class="retry-btn" onclick="loadData()">Retry</button></div>';
+}
+
+function nextReleaseHTML(ts, idx, vs) {
+  if (!ts) {
+    return '<div class="next-release">'
+      +'<div class="nr-main"><span class="nr-label">Next release</span><span class="nr-count" style="color:var(--text-dim)">none</span></div>'
+      +'<div class="nr-times"><div class="nr-time"><span class="nr-zone">Status</span><span class="nr-val">All milestones already unlocked</span></div></div>'
+      +'</div>';
+  }
+  var sameTs = 0;
+  for (var i=0; i<vs.length; i++) if (nextRelease(vs[i]) === ts) sameTs++;
+  var v = vs[idx];
+  return '<div class="next-release">'
+    +'<div class="nr-main"><span class="nr-label">Next release</span>'
+      +'<span class="nr-count" id="nr-count">'+fCountdown(ts - Math.floor(Date.now()/1000))+'</span></div>'
+    +'<div class="nr-times">'
+      +'<div class="nr-time"><span class="nr-zone">'+tzName().replace(/_/g,' ')+' · '+tzOffset()+'</span><span class="nr-val">'+fLocal(ts)+'</span></div>'
+      +'<div class="nr-time"><span class="nr-zone">UTC</span><span class="nr-val">'+fUTC(ts)+'</span></div>'
+    +'</div>'
+    +'<div class="nr-who">'+(sameTs>1 ? sameTs+' contracts' : 'vesting #'+(idx+1))
+      +' · <a href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank">'+fA(v.contractAddress)+'</a></div>'
+    +'</div>';
 }
 
 function render(d) {
@@ -264,15 +362,28 @@ function render(d) {
   // Build mobile cards
   var mcards = '';
 
+  var nextTs = 0, nextIdx = -1;
+
   for (var i=0; i<vs.length; i++) {
     var v=vs[i];
     var claimed=BigInt(v.totalClaimed), claimable=BigInt(v.balanceClaimable), remain=BigInt(v.balanceRemain);
     var tgeUn=BigInt(v.unlockedAtTGE), unlocked=claimed+claimable, tot=unlocked+remain;
     var pct = tot>0n ? Number((unlocked*10000n)/tot)/100 : 0;
+    var pctClaimed = tot>0n ? Number((claimed*10000n)/tot)/100 : 0;
+    var pctClaimable = tot>0n ? Number((claimable*10000n)/tot)/100 : 0;
     var st=gS(v.start,v.end);
     var bc = st==='active'?'badge-active':st==='ended'?'badge-ended':'badge-pending';
     var durD=((Number(v.end)-Number(v.start))/86400).toFixed(0);
     var milD=(Number(v.milestoneDuration)/86400).toFixed(0);
+
+    var nr = nextRelease(v);
+    if (nr && (nextTs === 0 || nr < nextTs)) { nextTs = nr; nextIdx = i; }
+
+    var barTitle = 'Claimed '+pctClaimed.toFixed(1)+'% · Claimable '+pctClaimable.toFixed(1)+'% · Unclaimed '+(100-pct).toFixed(1)+'%';
+    var bar = '<div class="progress-bar" title="'+barTitle+'">'
+      +'<div class="fill fill-claimed" style="width:'+pctClaimed+'%"></div>'
+      +'<div class="fill fill-claimable" style="width:'+pctClaimable+'%"></div>'
+      +'</div>';
 
     // Desktop row
     trows += '<tr>'
@@ -281,14 +392,15 @@ function render(d) {
       +'<td><a class="addr" href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank" title="'+v.contractAddress+'">'+fA(v.contractAddress)+'</a></td>'
       +'<td class="mono">'+fD(v.start)+'</td>'
       +'<td class="mono">'+fD(v.end)+'</td>'
+      +'<td class="mono"'+(nr?' title="'+fUTC(nr)+' UTC"':'')+' style="color:'+(nr?'var(--text)':'var(--text-muted)')+'">'+(nr?fLocalShort(nr):'—')+'</td>'
       +'<td class="mono">'+durD+'d</td>'
       +'<td class="mono">'+milD+'d</td>'
       +'<td class="mono" style="color:var(--yellow)">'+fN(tgeUn,dec)+'</td>'
       +'<td class="mono" style="color:var(--text)">'+fN(tot,dec)+'</td>'
-      +'<td class="mono" style="color:var(--accent)">'+fN(claimed,dec)+'</td>'
-      +'<td class="mono" style="color:var(--blue)">'+fN(claimable,dec)+'</td>'
-      +'<td class="mono" style="color:var(--red)">'+fN(remain,dec)+'</td>'
-      +'<td><div style="display:flex;align-items:center;gap:6px"><div class="progress-bar"><div class="fill fill-green" style="width:'+pct+'%"></div></div><span class="mono" style="font-size:10px;color:var(--text-dim)">'+pct.toFixed(1)+'%</span></div></td>'
+      +'<td class="mono" style="color:var(--red)">'+fN(claimed,dec)+'</td>'
+      +'<td class="mono" style="color:var(--green)">'+fN(claimable,dec)+'</td>'
+      +'<td class="mono" style="color:var(--text-dim)">'+fN(remain,dec)+'</td>'
+      +'<td><div style="display:flex;align-items:center;gap:6px">'+bar+'<span class="mono" style="font-size:10px;color:var(--text-dim)">'+pct.toFixed(1)+'%</span></div></td>'
       +'<td><span class="badge '+bc+'">'+st+'</span></td>'
       +'</tr>';
 
@@ -300,18 +412,26 @@ function render(d) {
         +'<div class="vcard-item"><span class="vcard-label">Contract</span><a class="addr" href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank">'+fA(v.contractAddress)+'</a></div>'
         +'<div class="vcard-item"><span class="vcard-label">Start</span><span class="vcard-val">'+fD(v.start)+'</span></div>'
         +'<div class="vcard-item"><span class="vcard-label">End</span><span class="vcard-val">'+fD(v.end)+'</span></div>'
+        +'<div class="vcard-item full"><span class="vcard-label">Next Release</span>'
+          +(nr
+            ? '<span class="vcard-val">'+fLocal(nr)+' <span style="color:var(--text-muted)">('+tzOffset()+')</span></span>'
+              +'<span class="vcard-val" style="color:var(--text-muted)">'+fUTC(nr)+' UTC</span>'
+            : '<span class="vcard-val" style="color:var(--text-muted)">— fully unlocked</span>')
+        +'</div>'
         +'<div class="vcard-item"><span class="vcard-label">Duration</span><span class="vcard-val">'+durD+'d</span></div>'
         +'<div class="vcard-item"><span class="vcard-label">Milestone</span><span class="vcard-val">'+milD+'d</span></div>'
         +'<div class="vcard-item"><span class="vcard-label">TGE Unlock</span><span class="vcard-val" style="color:var(--yellow)">'+fN(tgeUn,dec)+'</span></div>'
         +'<div class="vcard-item"><span class="vcard-label">Total</span><span class="vcard-val" style="color:var(--text)">'+fN(tot,dec)+'</span></div>'
-        +'<div class="vcard-item"><span class="vcard-label">Claimed</span><span class="vcard-val" style="color:var(--accent)">'+fN(claimed,dec)+'</span></div>'
-        +'<div class="vcard-item"><span class="vcard-label">Claimable</span><span class="vcard-val" style="color:var(--blue)">'+fN(claimable,dec)+'</span></div>'
-        +'<div class="vcard-item"><span class="vcard-label">Remaining</span><span class="vcard-val" style="color:var(--red)">'+fN(remain,dec)+'</span></div>'
+        +'<div class="vcard-item"><span class="vcard-label">Claimed</span><span class="vcard-val" style="color:var(--red)">'+fN(claimed,dec)+'</span></div>'
+        +'<div class="vcard-item"><span class="vcard-label">Claimable</span><span class="vcard-val" style="color:var(--green)">'+fN(claimable,dec)+'</span></div>'
+        +'<div class="vcard-item"><span class="vcard-label">Unclaimed</span><span class="vcard-val" style="color:var(--text-dim)">'+fN(remain,dec)+'</span></div>'
         +'<div class="vcard-item"><span class="vcard-label">Vested</span><span class="vcard-val">'+pct.toFixed(1)+'%</span></div>'
       +'</div>'
-      +'<div class="vcard-progress"><div class="progress-bar"><div class="fill fill-green" style="width:'+pct+'%"></div></div></div>'
+      +'<div class="vcard-progress">'+bar+'</div>'
       +'</div>';
   }
+
+  NEXT_TS = nextTs; NEXT_FIRED = false;
 
   app.innerHTML = ''
     // Header
@@ -328,15 +448,24 @@ function render(d) {
       +'<div class="summary-card"><div class="label">Contracts</div><div class="value">'+d.total+'</div></div>'
       +'<div class="summary-card accent"><div class="label">Unlocked</div><div class="value">'+fN(tU,dec)+'</div><div class="sub">'+fF(tU,dec)+' '+sym+' ('+oP.toFixed(1)+'%)</div></div>'
       +'<div class="summary-card red"><div class="label">Locked</div><div class="value">'+fN(tL,dec)+'</div><div class="sub">'+fF(tL,dec)+' '+sym+' ('+(100-oP).toFixed(1)+'%)</div></div>'
-      +'<div class="summary-card blue"><div class="label">Claimed / Claimable</div><div class="value">'+fN(tC,dec)+' / '+fN(tCl,dec)+'</div><div class="sub">'+fF(tC,dec)+' / '+fF(tCl,dec)+'</div></div>'
+      +'<div class="summary-card"><div class="label">Claimed / Claimable</div><div class="value"><span style="color:var(--red)">'+fN(tC,dec)+'</span> <span style="color:var(--text-muted)">/</span> <span style="color:var(--green)">'+fN(tCl,dec)+'</span></div><div class="sub">'+fF(tC,dec)+' / '+fF(tCl,dec)+'</div></div>'
       +'<div class="summary-card yellow"><div class="label">Grand Total</div><div class="value">'+fN(gT,dec)+'</div><div class="sub">'+fF(gT,dec)+' '+sym+'</div></div>'
     +'</div>'
 
+    // Next release
+    + nextReleaseHTML(nextTs, nextIdx, vs)
+
     // Desktop table
     +'<div class="table-wrap">'
-      +'<div class="table-header"><h2>All Vesting Terms</h2><div class="count">'+vs.length+' entries</div></div>'
+      +'<div class="table-header"><h2>All Vesting Terms</h2>'
+        +'<div class="legend">'
+          +'<span><i class="sw-claimed"></i>Claimed</span>'
+          +'<span><i class="sw-claimable"></i>Claimable</span>'
+          +'<span><i class="sw-locked"></i>Unclaimed</span>'
+        +'</div>'
+        +'<div class="count">'+vs.length+' entries</div></div>'
       +'<div class="desktop-table"><div class="table-scroll"><table><thead><tr>'
-        +'<th>#</th><th>Beneficiary</th><th>Contract</th><th>Start</th><th>End</th><th>Dur.</th><th>Mile.</th><th>TGE</th><th>Total</th><th>Claimed</th><th>Claimable</th><th>Remain</th><th>Vested</th><th>Status</th>'
+        +'<th>#</th><th>Beneficiary</th><th>Contract</th><th>Start</th><th>End</th><th>Next Release</th><th>Dur.</th><th>Mile.</th><th>TGE</th><th>Total</th><th>Claimed</th><th>Claimable</th><th>Unclaimed</th><th>Vested</th><th>Status</th>'
       +'</tr></thead><tbody>'+trows+'</tbody></table></div></div>'
       // Mobile cards
       +'<div class="mobile-cards" style="padding:12px">'+mcards+'</div>'

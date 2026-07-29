@@ -380,9 +380,29 @@
   .g-nav{position:sticky;top:0;z-index:200;display:flex;align-items:center;height:50px;padding:0 22px;background:rgba(10,10,12,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(232,176,75,.12)}
   .g-nav-brand{font-family:'Fraunces',Georgia,serif;font-size:15px;font-weight:600;letter-spacing:-.3px;color:#E8B04B;text-decoration:none;flex-shrink:0;margin-right:20px}
   .g-nav-brand em{font-style:italic}
-  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap}
+  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap;min-width:0}
   .g-nav-links a{font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:500;color:#9b958a;text-decoration:none;padding:5px 11px;border-radius:7px;transition:.15s}
   .g-nav-links a:hover,.g-nav-links a.active{color:#E8B04B;background:rgba(232,176,75,.08)}
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .g-nav{height:46px;padding:0 12px;gap:8px}
+    .g-nav-brand{margin-right:0;font-size:14px}
+    .g-nav-links{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .g-nav-links::-webkit-scrollbar{display:none}
+    .g-nav-links a{white-space:nowrap;font-size:12px;padding:5px 9px}
+
+    .container { padding: 24px 14px 40px; }
+    .header { margin-bottom: 32px; }
+    .eth-icon { width: 52px; height: 52px; margin-bottom: 16px; }
+    .header h1 { font-size: 22px; }
+    .header p { font-size: 13px; }
+    .card { padding: 20px 16px; border-radius: 14px; }
+    .wallet-status { font-size: 12px; padding: 12px 14px; }
+    /* 16px keeps iOS from zooming the viewport on focus */
+    textarea, input[type="text"] { font-size: 16px; }
+    .sig-display { font-size: 10px; }
+  }
 </style>
 </head>
 <body>
@@ -390,12 +410,11 @@
     <a class="g-nav-brand" href="index.html">ether<em>tools</em></a>
     <div class="g-nav-links">
       <a href="index.html" class="active">Wallet Validator</a>
-      <a href="qr.html">QR Connector</a>
-      <a href="vesting-test.html">Vesting Calc</a>
       <a href="vesting.html">Vesting Dashboard</a>
       <a href="onvt.html">ON Vault</a>
     </div>
   </nav>
+  <script>(function(){var a=document.querySelector('.g-nav-links a.active');if(a)a.scrollIntoView({inline:'center',block:'nearest'});})();</script>
   <div class="bg-grid"></div>
   <div class="bg-orb bg-orb-1"></div>
   <div class="bg-orb bg-orb-2"></div>
