@@ -163,9 +163,51 @@
   .g-nav{position:sticky;top:0;z-index:200;display:flex;align-items:center;height:50px;padding:0 22px;background:rgba(10,10,12,.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(232,176,75,.12)}
   .g-nav-brand{font-family:var(--display);font-size:15px;font-weight:600;letter-spacing:-.3px;color:var(--gold);text-decoration:none;flex-shrink:0;margin-right:20px}
   .g-nav-brand em{font-style:italic}
-  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap}
+  .g-nav-links{display:flex;gap:2px;flex-wrap:wrap;min-width:0}
   .g-nav-links a{font-family:var(--sans);font-size:13px;font-weight:500;color:var(--ink-dim);text-decoration:none;padding:5px 11px;border-radius:7px;transition:.15s}
   .g-nav-links a:hover,.g-nav-links a.active{color:var(--gold);background:var(--gold-soft)}
+
+  /* ── mobile ── */
+  @media(max-width:640px){
+    .g-nav{height:46px;padding:0 12px;gap:8px}
+    .g-nav-brand{margin-right:0;font-size:14px}
+    .g-nav-links{flex:1;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .g-nav-links::-webkit-scrollbar{display:none}
+    .g-nav-links a{white-space:nowrap;font-size:12px;padding:5px 9px}
+
+    .wrap{padding:0 14px 60px}
+    header{padding:20px 0 16px;gap:12px}
+    .brand{flex-wrap:wrap;gap:8px}
+    .brand .mark{font-size:22px}
+    .head-right{width:100%;justify-content:space-between}
+    .card{padding:18px 15px}
+    .claim-actions{margin-top:18px}
+    .claim-actions .btn{flex:1}
+    .stats{gap:10px}
+    .stat{padding:13px 12px}
+    .stat .v{font-size:14px}
+    .sec-h{font-size:18px;margin:24px 0 12px}
+    .prog-head .pct{font-size:26px}
+    .ms{grid-template-columns:22px 1fr auto;gap:10px;padding:12px 2px}
+    .ms .when{font-size:13.5px}
+    .ms .amt{font-size:12.5px}
+    .kv .row{gap:8px}
+    .kv .row .k{font-size:12.5px}
+    .kv .row .v{font-size:12px}
+    footer{font-size:10px}
+  }
+  /* narrow phones: let the status badge sit above the amount so the milestone label keeps one line */
+  @media(max-width:420px){
+    .ms .amt .badge{display:block;width:-moz-fit-content;width:fit-content;margin:0 0 4px auto}
+  }
+  @media(max-width:380px){
+    .stats{grid-template-columns:1fr}
+    .wrap{padding:0 10px 50px}
+    .ms{grid-template-columns:18px 1fr auto;gap:8px}
+    .ms .amt{font-size:11px}
+    .ms .when{font-size:13px}
+    .badge{font-size:9px;padding:2px 5px}
+  }
 
   /* toast */
   #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(140%);transition:transform .4s cubic-bezier(.2,.8,.2,1);z-index:50;max-width:90vw}
@@ -185,12 +227,11 @@
   <a class="g-nav-brand" href="index.html">ether<em>tools</em></a>
   <div class="g-nav-links">
     <a href="index.html">Wallet Validator</a>
-    <a href="qr.html">QR Connector</a>
-    <a href="vesting-test.html">Vesting Calc</a>
     <a href="vesting.html">Vesting Dashboard</a>
     <a href="onvt.html" class="active">ON Vault</a>
   </div>
 </nav>
+<script>(function(){var a=document.querySelector('.g-nav-links a.active');if(a)a.scrollIntoView({inline:'center',block:'nearest'});})();</script>
 <div class="wrap">
 
   <header>
