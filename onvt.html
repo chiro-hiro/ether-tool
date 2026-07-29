@@ -4,10 +4,15 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ON Vesting · Vault</title>
+<!-- GitHub Pages cannot set response headers, so the policy ships in markup.
+     This page holds a live wallet connection: connect-src pins where chain
+     data may come from and denies injected script an exfiltration channel. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://ethereum-rpc.publicnode.com https://eth.llamarpc.com https://rpc.ankr.com https://1rpc.io; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
-<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.4/dist/ethers.umd.min.js" integrity="sha384-6Zl0Pc8zjSz8KvmNeXRvUQgY4ryFb+BwDvKCmLYcBME0joAaru491tQgi9B7zsMM" crossorigin="anonymous"></script>
 <style>
   :root{
     --bg:#0a0a0c; --bg-elev:#121217; --bg-elev2:#191920; --line:rgba(233,176,75,.14);
@@ -290,9 +295,9 @@
   <h2 class="sec-h">Contract</h2>
   <div class="card reveal" style="animation-delay:.1s">
     <div class="kv">
-      <div class="row"><span class="k">Vesting contract</span><span class="v"><span class="addr" id="cAddr" data-full="">—</span><a class="ext" id="cLink" target="_blank" rel="noopener">↗ Etherscan</a></span></div>
+      <div class="row"><span class="k">Vesting contract</span><span class="v"><span class="addr" id="cAddr" data-full="">—</span><a class="ext" id="cLink" target="_blank" rel="noopener noreferrer">↗ Etherscan</a></span></div>
       <div class="row"><span class="k">Beneficiary</span><span class="v"><span class="addr" id="bAddr" data-full="">—</span><span id="youTag"></span></span></div>
-      <div class="row"><span class="k">Token</span><span class="v"><span class="addr" id="tAddr" data-full="">—</span><a class="ext" id="tLink" target="_blank" rel="noopener">↗</a></span></div>
+      <div class="row"><span class="k">Token</span><span class="v"><span class="addr" id="tAddr" data-full="">—</span><a class="ext" id="tLink" target="_blank" rel="noopener noreferrer">↗</a></span></div>
       <div class="row"><span class="k">TGE (token generation)</span><span class="v" id="tge">—</span></div>
       <div class="row"><span class="k">Vesting start</span><span class="v" id="vStart">—</span></div>
       <div class="row"><span class="k">Vesting end</span><span class="v" id="vEnd">—</span></div>
@@ -332,9 +337,9 @@ const CHAIN_ID = 1n;
 const EXPLORER = "https://etherscan.io";
 const READ_RPCS = [
   "https://ethereum-rpc.publicnode.com",
-  "https://cloudflare-eth.com",
   "https://eth.llamarpc.com",
   "https://rpc.ankr.com/eth",
+  "https://1rpc.io/eth",
 ];
 const VESTING_ABI = [
   "function getVestingDetail() view returns (tuple(address contractAddress,address beneficiary,uint64 start,uint64 end,uint64 milestoneDuration,uint64 milestoneClaimed,uint256 milestoneReleaseAmount,uint256 unlockedAtTGE,uint256 totalClaimed,uint256 balanceClaimable,uint256 balanceRemain) detail)",
@@ -356,7 +361,12 @@ let walletChainOk = false;
 
 /* ───────── helpers ───────── */
 const $ = (id) => document.getElementById(id);
-const short = (a) => a ? a.slice(0, 6) + "…" + a.slice(-4) : "—";
+const short = (a) => a ? a.slice(0, 10) + "…" + a.slice(-8) : "—";
+// Second layer behind the ingest clamp on symbol(): anything RPC-supplied that
+// still reaches a template literal gets encoded.
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+}[c]));
 function fmt(wei, maxFrac = 6) {
   try {
     const s = ethers.formatUnits(wei ?? 0n, TOKEN.decimals);
@@ -374,11 +384,18 @@ function fmtDate(sec) {
   return `${p(d.getUTCDate())} ${mo} ${d.getUTCFullYear()}`;
 }
 const fmtTime = (sec) => { const d = new Date(Number(sec) * 1000); const p = (n)=>String(n).padStart(2,"0"); return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())} UTC`; };
-function toast(msg, kind = "") {
-  const t = $("toast"); $("toastMsg").innerHTML = msg; t.className = "show " + kind;
+// msg is always treated as text. Markup only ever comes from the `html`
+// argument, which callers build from constants — never from an error string,
+// a revert reason, or anything else an RPC or contract chose.
+function toast(msg, kind = "", html) {
+  const t = $("toast"), el = $("toastMsg");
+  if (html) el.innerHTML = html; else el.textContent = msg;
+  t.className = "show " + kind;
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = ""), kind === "ok" ? 6500 : 5000);
 }
-function copy(text){ navigator.clipboard?.writeText(text); toast("Copied " + short(text), "ok"); }
+// Echo the full value: a 4+4 truncation is cheap to vanity-match, so the
+// confirmation must show what actually went to the clipboard.
+function copy(text){ navigator.clipboard?.writeText(text); toast("Copied " + text, "ok"); }
 
 /* ───────── read layer (no wallet needed) ───────── */
 async function getReadContract() {
@@ -386,7 +403,12 @@ async function getReadContract() {
   for (const url of READ_RPCS) {
     try {
       const p = new ethers.JsonRpcProvider(url, 1, { staticNetwork: true });
-      await p.getBlockNumber();
+      // A host that accepts the connection and never answers would otherwise
+      // stall the page for ethers' 300s default.
+      await Promise.race([
+        p.getBlockNumber(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error("probe timeout")), 5000)),
+      ]);
       readContract = new ethers.Contract(ADDR, VESTING_ABI, p);
       readContract._provider = p;
       return readContract;
@@ -394,6 +416,11 @@ async function getReadContract() {
   }
   if (window.ethereum) {
     const bp = new ethers.BrowserProvider(window.ethereum);
+    // Without this check, blocking the read RPCs is enough to make the page
+    // render whatever sits at ADDR on whatever chain the wallet is on, and
+    // present it as mainnet vault state.
+    const net = await bp.getNetwork();
+    if (net.chainId !== CHAIN_ID) throw new Error("No reachable Ethereum RPC");
     readContract = new ethers.Contract(ADDR, VESTING_ABI, bp);
     readContract._provider = bp;
     return readContract;
@@ -406,7 +433,11 @@ async function loadTokenMeta(provider, tokenAddr) {
   try {
     const t = new ethers.Contract(tokenAddr, ERC20_ABI, provider);
     const [sym, dec] = await Promise.all([t.symbol(), t.decimals()]);
-    TOKEN.symbol = sym; TOKEN.decimals = Number(dec);
+    // symbol() is a free-form string chosen by whichever RPC answered, and it
+    // reaches innerHTML. Clamp it to a token-ticker shape on ingest.
+    TOKEN.symbol = String(sym).replace(/[^\w.\-]/g, "").slice(0, 12) || "ON";
+    const d = Number(dec);
+    TOKEN.decimals = (Number.isInteger(d) && d >= 0 && d <= 36) ? d : 18;
   } catch { /* keep ON/18 defaults */ }
 }
 
@@ -444,7 +475,10 @@ function render() {
   if (!STATE) return;
   const s = STATE, now = Math.floor(Date.now() / 1000);
   const start = Number(s.start), end = Number(s.end), msDur = Number(s.milestoneDuration);
-  const count = msDur > 0 ? Math.round((end - start) / msDur) : 0;
+  // start/end/duration are RPC-supplied: floor rather than round (rounding
+  // invents or drops a whole milestone), and cap the count so a hostile
+  // duration cannot spin the render loop into an OOM.
+  const count = (msDur > 0 && end > start) ? Math.min(Math.floor((end - start) / msDur), 1200) : 0;
   const scheduledTotal = s.per * BigInt(count) + s.unlockedAtTGE;
 
   // claimable + symbol
@@ -471,7 +505,13 @@ function render() {
   setStat("sPer", s.per);
 
   // contract details
-  setAddr("cAddr", s.contract); $("cLink").href = `${EXPLORER}/address/${s.contract}`;
+  // Show the address transactions actually go to (the page constant), not the
+  // one the RPC claims — otherwise "check it on Etherscan" verifies the wrong
+  // contract.
+  setAddr("cAddr", ADDR); $("cLink").href = `${EXPLORER}/address/${ADDR}`;
+  if (s.contract && s.contract.toLowerCase() !== ADDR.toLowerCase()) {
+    toast("Contract self-report does not match this page's address — do not sign", "err");
+  }
   setAddr("bAddr", s.beneficiary);
   setAddr("tAddr", TOKEN.address || "—"); $("tLink").href = `${EXPLORER}/token/${TOKEN.address || ""}`;
   $("tge").textContent = `${fmtDate(s.tge)}, ${fmtTime(s.tge)}`;
@@ -486,7 +526,14 @@ function render() {
   renderTimeline(s, count, now, unlockedByTime);
   updateActionState();
 }
-function setStat(id, wei) { const el = $(id); el.textContent = fmt(wei) + " "; el.title = fmtFull(wei) + " " + TOKEN.symbol; el.innerHTML = `${fmt(wei)} <small>${TOKEN.symbol}</small>`; }
+function setStat(id, wei) {
+  const el = $(id);
+  el.title = fmtFull(wei) + " " + TOKEN.symbol;
+  el.textContent = fmt(wei) + " ";
+  const s = document.createElement("small");
+  s.textContent = TOKEN.symbol;
+  el.appendChild(s);
+}
 function setAddr(id, addr) {
   const el = $(id); el.textContent = short(addr); el.dataset.full = addr;
   el.title = addr; el.onclick = () => copy(addr);
@@ -497,7 +544,10 @@ function renderTimeline(s, count, now, unlockedByTime) {
   const claimed = Number(s.milestoneClaimed);
   const rows = [];
   if (s.unlockedAtTGE > 0n) {
-    rows.push(rowHTML("TGE unlock", fmtDate(s.tge), s.unlockedAtTGE, now >= Number(s.tge), claimed >= 0 && now >= Number(s.tge)));
+    // `claimed >= 0` was always true, so this row read "Claimed" from the
+    // moment TGE passed whether or not anything was ever withdrawn.
+    rows.push(rowHTML("TGE unlock", fmtDate(s.tge), s.unlockedAtTGE,
+      now >= Number(s.tge), s.unlockedAtTGE > 0n && s.totalClaimed >= s.unlockedAtTGE));
   }
   for (let i = 1; i <= count; i++) {
     const when = start + i * msDur;
@@ -516,7 +566,7 @@ function rowHTML(title, date, amtWei, unlocked, claimed, isFinal) {
     : '<span class="badge lock">Locked</span>';
   const amt = amtWei === null
     ? `<div class="amt"><span class="muted">remaining</span><small class="muted">+ dust</small></div>`
-    : `<div class="amt">${fmt(amtWei)} <small>${TOKEN.symbol}</small></div>`;
+    : `<div class="amt">${fmt(amtWei)} <small>${esc(TOKEN.symbol)}</small></div>`;
   return `<div class="ms ${cls}"><div class="node"></div>
     <div class="when">${title}<small>${date}${isFinal ? " · sweeps balance" : ""}</small></div>
     ${amt.replace('<div class="amt">', `<div class="amt">${badge} `)}</div>`;
@@ -551,7 +601,10 @@ function updateActionState() {
 
 /* ───────── wallet ───────── */
 async function connect() {
-  if (!window.ethereum) { toast("MetaMask not found. <a href='https://metamask.io' target='_blank'>Install it ↗</a>", "err"); return; }
+  if (!window.ethereum) {
+    toast("", "err", "MetaMask not found. <a href='https://metamask.io' target='_blank' rel='noopener noreferrer'>Install it ↗</a>");
+    return;
+  }
   try {
     const bp = new ethers.BrowserProvider(window.ethereum);
     await bp.send("eth_requestAccounts", []);
@@ -570,10 +623,12 @@ async function ensureChain(bp) {
   const nb = $("net");
   if (walletChainOk) { nb.className = "net ok"; $("netLabel").textContent = "Ethereum Mainnet"; return; }
   nb.className = "net bad"; $("netLabel").textContent = "Wrong network";
-  try {
-    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] });
-    walletChainOk = true; nb.className = "net ok"; $("netLabel").textContent = "Ethereum Mainnet";
-  } catch { toast("Please switch your wallet to Ethereum mainnet", "err"); }
+  await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x1" }] });
+  // Re-read the network rather than assuming the switch took effect — and
+  // throw on failure so the caller aborts before any signing prompt.
+  const after = await new ethers.BrowserProvider(window.ethereum).getNetwork();
+  if (after.chainId !== CHAIN_ID) throw new Error("Please switch your wallet to Ethereum mainnet");
+  walletChainOk = true; nb.className = "net ok"; $("netLabel").textContent = "Ethereum Mainnet";
 }
 async function withSigner() {
   const bp = new ethers.BrowserProvider(window.ethereum);
@@ -592,7 +647,9 @@ async function sendTx(label, fn) {
     const c = await withSigner();
     toast(label + " — confirm in your wallet…");
     const tx = await fn(c);
-    toast(`${label} sent · <a href='${EXPLORER}/tx/${tx.hash}' target='_blank'>view ↗</a>`);
+    // tx.hash is validated as a 32-byte hex string by ethers before we see it.
+    const hash = /^0x[0-9a-fA-F]{64}$/.test(tx.hash) ? tx.hash : "";
+    toast(`${label} sent`, "", `${label} sent · <a href='${EXPLORER}/tx/${hash}' target='_blank' rel='noopener noreferrer'>view ↗</a>`);
     await tx.wait();
     toast(`${label} confirmed ✓`, "ok");
     readContract = null; // force fresh provider read
@@ -604,7 +661,7 @@ async function sendTx(label, fn) {
 $("connectBtn").onclick = connect;
 $("refreshBtn").onclick = () => { readContract = null; refresh(); toast("Refreshing…"); };
 $("claimBtn").onclick = () => { if (!claimReason()) sendTx("Claim", (c) => c.claim()); };
-$("emergBtn").onclick = () => sendTx("Emergency withdraw", (c) => c.emergency());
+$("emergBtn").onclick = () => { if (!$("emergBtn").disabled) sendTx("Emergency withdraw", (c) => c.emergency()); };
 $("cLink").href = `${EXPLORER}/address/${ADDR}`;
 
 if (window.ethereum) {

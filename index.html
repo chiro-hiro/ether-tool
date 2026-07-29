@@ -3,6 +3,12 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<!-- GitHub Pages cannot set response headers, so the policy ships in markup.
+     'unsafe-inline' for script is unavoidable while the page uses inline
+     blocks; the value here is the origin allowlist and the egress limit —
+     injected script has nowhere to send what it steals. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
 <title>ETH Wallet Validator</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
@@ -424,6 +430,15 @@
   <script>
     const app = document.getElementById('app');
 
+    // Everything rendered here goes through innerHTML, so anything that did not
+    // originate in this file — pasted text, wallet/provider return values — is
+    // encoded before it reaches the markup.
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
     // ── State ──
     let state = {
       hasMetaMask: typeof window.ethereum !== 'undefined' && window.ethereum.isMetaMask,
@@ -436,7 +451,14 @@
       verifyAddress: '',
       verifySignature: '',
       verifyMessage: '',
+      error: null,
     };
+
+    function walletErr(err) {
+      if (err && (err.code === 4001 || err.code === 'ACTION_REJECTED')) return 'Request rejected in your wallet.';
+      const m = (err && (err.message || err.reason)) || 'Unknown wallet error';
+      return String(m).slice(0, 200);
+    }
 
     function setState(updates) {
       Object.assign(state, updates);
@@ -448,10 +470,11 @@
       try {
         const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
         if (accounts.length > 0) {
-          setState({ account: accounts[0] });
+          setState({ account: accounts[0], error: null });
         }
       } catch (err) {
         console.error('Connection rejected:', err);
+        setState({ error: 'Could not connect: ' + walletErr(err) });
       }
     }
 
@@ -471,10 +494,15 @@
           verifyAddress: state.account,
           verifySignature: sig,
           verifyMessage: msg,
+          // A new signature invalidates any earlier verdict — otherwise the
+          // green "Ownership Verified" box would sit above a pair that was
+          // never verified.
+          verifyResult: null,
+          error: null,
         });
       } catch (err) {
         console.error('Signing rejected:', err);
-        setState({ signing: false });
+        setState({ signing: false, error: 'Could not sign: ' + walletErr(err) });
       }
     }
 
@@ -490,7 +518,7 @@
           method: 'personal_ecRecover',
           params: [hexMsg, sig],
         });
-        const match = recovered.toLowerCase() === verifyAddress.toLowerCase();
+        const match = recovered.trim().toLowerCase() === verifyAddress.trim().toLowerCase();
         setState({
           verifying: false,
           verifyResult: { success: true, address: recovered, match },
@@ -560,6 +588,13 @@
           <p>Verify wallet ownership via off-chain signatures &nbsp;<span class="badge badge-offchain">No Gas Fees</span></p>
         </div>
 
+        ${state.error ? `
+          <div class="result-box error">
+            <span class="result-icon">✕</span>
+            <div class="result-content"><strong>Wallet error</strong>${esc(state.error)}</div>
+          </div>
+        ` : ''}
+
         <!-- Step 1: Connect -->
         <div class="card">
           <div class="card-header">
@@ -571,7 +606,7 @@
           <div class="wallet-status">
             <div class="status-dot ${connected ? 'connected' : 'disconnected'}"></div>
             ${connected
-              ? '<span style="color:var(--success);">' + state.account + '</span>'
+              ? '<span style="color:var(--success);">' + esc(state.account) + '</span>'
               : '<span style="color:var(--text-muted);">No wallet connected</span>'
             }
           </div>
@@ -591,7 +626,7 @@
           </div>
           <div class="input-group">
             <label>Message to sign</label>
-            <textarea id="sign-message">${state.message}</textarea>
+            <textarea id="sign-message"></textarea>
           </div>
           <button class="btn btn-primary" id="btn-sign" ${!connected || state.signing ? 'disabled' : ''}>
             ${state.signing
@@ -602,7 +637,7 @@
           ${state.signature ? `
             <div class="sig-display">
               <div class="sig-label">Signature (hex)</div>
-              ${state.signature}
+              ${esc(state.signature)}
             </div>
           ` : ''}
         </div>
@@ -617,15 +652,15 @@
           </div>
           <div class="input-group">
             <label>Wallet address to verify</label>
-            <input type="text" id="verify-address" value="${state.verifyAddress}" placeholder="0x..." />
+            <input type="text" id="verify-address" placeholder="0x..." />
           </div>
           <div class="input-group">
             <label>Message that was signed</label>
-            <textarea id="verify-message">${state.verifyMessage}</textarea>
+            <textarea id="verify-message"></textarea>
           </div>
           <div class="input-group">
             <label>Signature</label>
-            <textarea id="verify-signature" style="min-height:64px;">${state.verifySignature}</textarea>
+            <textarea id="verify-signature" style="min-height:64px;"></textarea>
           </div>
           <button class="btn btn-secondary" id="btn-verify"
             ${!state.verifyAddress || !state.verifySignature || !state.verifyMessage || state.verifying ? 'disabled' : ''}>
@@ -649,17 +684,42 @@
       const btnVerify = document.getElementById('btn-verify');
       if (btnVerify) btnVerify.addEventListener('click', verifySignature);
 
+      // Field contents are assigned as DOM properties, never interpolated into
+      // markup — pasted text is data, and the parser never sees it.
       const signMsg = document.getElementById('sign-message');
-      if (signMsg) signMsg.addEventListener('input', e => { state.message = e.target.value; });
+      if (signMsg) {
+        signMsg.value = state.message;
+        signMsg.addEventListener('input', e => { state.message = e.target.value; });
+      }
 
       const vAddr = document.getElementById('verify-address');
-      if (vAddr) vAddr.addEventListener('input', e => { state.verifyAddress = e.target.value; });
+      if (vAddr) {
+        vAddr.value = state.verifyAddress;
+        vAddr.addEventListener('input', e => { state.verifyAddress = e.target.value; dropVerdict(); });
+      }
 
       const vMsg = document.getElementById('verify-message');
-      if (vMsg) vMsg.addEventListener('input', e => { state.verifyMessage = e.target.value; });
+      if (vMsg) {
+        vMsg.value = state.verifyMessage;
+        vMsg.addEventListener('input', e => { state.verifyMessage = e.target.value; dropVerdict(); });
+      }
 
       const vSig = document.getElementById('verify-signature');
-      if (vSig) vSig.addEventListener('input', e => { state.verifySignature = e.target.value; });
+      if (vSig) {
+        vSig.value = state.verifySignature;
+        vSig.addEventListener('input', e => { state.verifySignature = e.target.value; dropVerdict(); });
+      }
+    }
+
+    // Editing any verify field invalidates the displayed verdict. Remove the
+    // node directly rather than re-rendering, which would steal the caret.
+    function dropVerdict() {
+      if (!state.verifyResult) return;
+      state.verifyResult = null;
+      const box = document.querySelector('.result-box');
+      if (box) box.remove();
+      const step = document.querySelectorAll('.card-step')[2];
+      if (step) { step.classList.remove('done'); step.textContent = '3'; }
     }
 
     function renderResult() {
@@ -670,7 +730,7 @@
             <span class="result-icon">✕</span>
             <div class="result-content">
               <strong>Verification Failed</strong>
-              ${r.error || 'Could not recover address from signature.'}
+              ${esc(r.error || 'Could not recover address from signature.')}
             </div>
           </div>
         `;
@@ -681,7 +741,7 @@
             <span class="result-icon">✓</span>
             <div class="result-content">
               <strong>Ownership Verified</strong>
-              Recovered address <b>${r.address}</b> matches the provided wallet. This address is confirmed as the signer.
+              Recovered address <b>${esc(r.address)}</b> matches the provided wallet. This address is confirmed as the signer.
             </div>
           </div>
         `;
@@ -691,7 +751,7 @@
             <span class="result-icon">✕</span>
             <div class="result-content">
               <strong>Address Mismatch</strong>
-              Recovered: <b>${r.address}</b><br>
+              Recovered: <b>${esc(r.address)}</b><br>
               The signature was produced by a different wallet than the one provided.
             </div>
           </div>
@@ -706,7 +766,7 @@
     if (state.hasMetaMask) {
       window.ethereum.request({ method: 'eth_accounts' }).then(accounts => {
         if (accounts.length > 0) setState({ account: accounts[0] });
-      });
+      }).catch(err => { console.error('eth_accounts failed:', err); });
     }
   </script>
 </body>
