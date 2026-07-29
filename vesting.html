@@ -3,8 +3,13 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<!-- GitHub Pages cannot set response headers, so the policy ships in markup.
+     connect-src is the load-bearing directive: it pins where chain data may be
+     read from and gives injected script nowhere to exfiltrate to. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://ethereum-rpc.publicnode.com https://rpc.ankr.com https://1rpc.io https://eth.drpc.org https://eth.merkle.io https://eth-mainnet.public.blastapi.io https://endpoints.omniatech.io https://ethereum.blockpi.network; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
 <title>Vesting Dashboard</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.15.0/ethers.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.15.0/ethers.umd.min.js" integrity="sha384-OwtfwhPoP4aGLIw192UbPWjNbSkb7AllEbIhEJ01Yp8MxhNLLNUMA+DSjh6Zct05" crossorigin="anonymous"></script>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
   :root {
@@ -199,6 +204,11 @@
 <script>
 var CONTRACT = '0x059aE3E163aBa361e6c4a0BEeC4891bD36eB19E3';
 
+// Only endpoints whose operator can be named. Every entry here is a party that
+// gets to decide what this page believes about the chain, so an unattributable
+// or abandoned domain is a live risk, not a spare tyre.
+// (Dropped: rpc.flashbots.net — a private tx relay, not a read RPC;
+//  eth.meowrpc.com, 0xrpc.io, rpc.builder0x69.io — no identifiable operator.)
 var RPC_LIST = [
   'https://ethereum-rpc.publicnode.com',
   'https://rpc.ankr.com/eth',
@@ -206,12 +216,8 @@ var RPC_LIST = [
   'https://eth.drpc.org',
   'https://eth.merkle.io',
   'https://eth-mainnet.public.blastapi.io',
-  'https://rpc.flashbots.net',
-  'https://eth.meowrpc.com',
-  'https://0xrpc.io/eth',
   'https://endpoints.omniatech.io/v1/eth/mainnet/public',
   'https://ethereum.blockpi.network/v1/rpc/public',
-  'https://rpc.builder0x69.io',
 ];
 
 var vestingIface = new ethers.Interface([
@@ -259,13 +265,31 @@ function callWithRetry(to, data, retries) {
   return tryNext();
 }
 
-function vestingCall(fn, args) {
-  var d = vestingIface.encodeFunctionData(fn, args || []);
-  return callWithRetry(CONTRACT, d).then(function(r) { return vestingIface.decodeFunctionResult(fn, r); });
+// Any single endpoint can answer with whatever it likes. For the few cheap
+// calls that everything else is derived from, ask two independent endpoints
+// and refuse to render unless they agree byte-for-byte.
+function callWithQuorum(to, data) {
+  return Promise.all([callWithRetry(to, data), callWithRetry(to, data)]).then(function(rs) {
+    if (rs[0] !== rs[1]) throw new Error('RPC endpoints disagree on chain state — refusing to display unverified data');
+    return rs[0];
+  });
 }
-function erc20Call(addr, fn) {
+
+function vestingCall(fn, args, quorum) {
+  var d = vestingIface.encodeFunctionData(fn, args || []);
+  var call = quorum ? callWithQuorum(CONTRACT, d) : callWithRetry(CONTRACT, d);
+  return call.then(function(r) { return vestingIface.decodeFunctionResult(fn, r); });
+}
+function erc20Call(addr, fn, quorum) {
   var d = erc20Iface.encodeFunctionData(fn);
-  return callWithRetry(addr, d).then(function(r) { return erc20Iface.decodeFunctionResult(fn, r); });
+  var call = quorum ? callWithQuorum(addr, d) : callWithRetry(addr, d);
+  return call.then(function(r) { return erc20Iface.decodeFunctionResult(fn, r); });
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function(c) {
+    return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+  });
 }
 
 var app = document.getElementById('app');
@@ -323,7 +347,9 @@ function showLoad(msg, sub) {
 
 function showErr(msg) {
   app.innerHTML = '<div class="header"><div class="header-top"><div class="header-dot"></div><h1>Vesting <span>Dashboard</span></h1></div></div>'
-    + '<div class="error-box">Error: '+msg+'<br/><button class="retry-btn" onclick="loadData()">Retry</button></div>';
+    + '<div class="error-box">Error: '+esc(msg)+'<br/><button class="retry-btn" id="retry-btn">Retry</button></div>';
+  var b = document.getElementById('retry-btn');
+  if (b) b.addEventListener('click', loadData);
 }
 
 function nextReleaseHTML(ts, idx, vs) {
@@ -344,7 +370,7 @@ function nextReleaseHTML(ts, idx, vs) {
       +'<div class="nr-time"><span class="nr-zone">UTC</span><span class="nr-val">'+fUTC(ts)+'</span></div>'
     +'</div>'
     +'<div class="nr-who">'+(sameTs>1 ? sameTs+' contracts' : 'vesting #'+(idx+1))
-      +' · <a href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank">'+fA(v.contractAddress)+'</a></div>'
+      +' · <a href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank" rel="noopener noreferrer">'+fA(v.contractAddress)+'</a></div>'
     +'</div>';
 }
 
@@ -388,8 +414,8 @@ function render(d) {
     // Desktop row
     trows += '<tr>'
       +'<td class="mono" style="color:var(--text-muted)">'+(i+1)+'</td>'
-      +'<td><a class="addr" href="https://etherscan.io/address/'+v.beneficiary+'" target="_blank" title="'+v.beneficiary+'">'+fA(v.beneficiary)+'</a></td>'
-      +'<td><a class="addr" href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank" title="'+v.contractAddress+'">'+fA(v.contractAddress)+'</a></td>'
+      +'<td><a class="addr" href="https://etherscan.io/address/'+v.beneficiary+'" target="_blank" rel="noopener noreferrer" title="'+v.beneficiary+'">'+fA(v.beneficiary)+'</a></td>'
+      +'<td><a class="addr" href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank" rel="noopener noreferrer" title="'+v.contractAddress+'">'+fA(v.contractAddress)+'</a></td>'
       +'<td class="mono">'+fD(v.start)+'</td>'
       +'<td class="mono">'+fD(v.end)+'</td>'
       +'<td class="mono"'+(nr?' title="'+fUTC(nr)+' UTC"':'')+' style="color:'+(nr?'var(--text)':'var(--text-muted)')+'">'+(nr?fLocalShort(nr):'—')+'</td>'
@@ -408,8 +434,8 @@ function render(d) {
     mcards += '<div class="vcard">'
       +'<div class="vcard-top"><span class="vcard-num">#'+(i+1)+'</span><span class="badge '+bc+'">'+st+'</span></div>'
       +'<div class="vcard-grid">'
-        +'<div class="vcard-item"><span class="vcard-label">Beneficiary</span><a class="addr" href="https://etherscan.io/address/'+v.beneficiary+'" target="_blank">'+fA(v.beneficiary)+'</a></div>'
-        +'<div class="vcard-item"><span class="vcard-label">Contract</span><a class="addr" href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank">'+fA(v.contractAddress)+'</a></div>'
+        +'<div class="vcard-item"><span class="vcard-label">Beneficiary</span><a class="addr" href="https://etherscan.io/address/'+v.beneficiary+'" target="_blank" rel="noopener noreferrer">'+fA(v.beneficiary)+'</a></div>'
+        +'<div class="vcard-item"><span class="vcard-label">Contract</span><a class="addr" href="https://etherscan.io/address/'+v.contractAddress+'" target="_blank" rel="noopener noreferrer">'+fA(v.contractAddress)+'</a></div>'
         +'<div class="vcard-item"><span class="vcard-label">Start</span><span class="vcard-val">'+fD(v.start)+'</span></div>'
         +'<div class="vcard-item"><span class="vcard-label">End</span><span class="vcard-val">'+fD(v.end)+'</span></div>'
         +'<div class="vcard-item full"><span class="vcard-label">Next Release</span>'
@@ -437,19 +463,19 @@ function render(d) {
     // Header
     +'<div class="header"><div class="header-top"><div class="header-dot"></div><h1>Vesting <span>Dashboard</span></h1></div>'
     +'<div class="meta-row">'
-      +'<a href="https://etherscan.io/address/'+CONTRACT+'" target="_blank">'+CONTRACT+'</a>'
-      +'<span class="token-name">'+d.tokenName+' ('+sym+')</span>'
-      +'<span>Token: <a href="https://etherscan.io/address/'+d.tokenAddress+'" target="_blank">'+fA(d.tokenAddress)+'</a></span>'
+      +'<a href="https://etherscan.io/address/'+CONTRACT+'" target="_blank" rel="noopener noreferrer">'+CONTRACT+'</a>'
+      +'<span class="token-name">'+esc(d.tokenName)+' ('+esc(sym)+')</span>'
+      +'<span>Token: <a href="https://etherscan.io/address/'+d.tokenAddress+'" target="_blank" rel="noopener noreferrer">'+fA(d.tokenAddress)+'</a></span>'
       +'<span>TGE: '+fD(d.tge)+' '+(d.isTGE ? '&#10003;' : '(pending)')+'</span>'
     +'</div></div>'
 
     // Summary
     +'<div class="summary-grid">'
       +'<div class="summary-card"><div class="label">Contracts</div><div class="value">'+d.total+'</div></div>'
-      +'<div class="summary-card accent"><div class="label">Unlocked</div><div class="value">'+fN(tU,dec)+'</div><div class="sub">'+fF(tU,dec)+' '+sym+' ('+oP.toFixed(1)+'%)</div></div>'
-      +'<div class="summary-card red"><div class="label">Locked</div><div class="value">'+fN(tL,dec)+'</div><div class="sub">'+fF(tL,dec)+' '+sym+' ('+(100-oP).toFixed(1)+'%)</div></div>'
+      +'<div class="summary-card accent"><div class="label">Unlocked</div><div class="value">'+fN(tU,dec)+'</div><div class="sub">'+fF(tU,dec)+' '+esc(sym)+' ('+oP.toFixed(1)+'%)</div></div>'
+      +'<div class="summary-card red"><div class="label">Locked</div><div class="value">'+fN(tL,dec)+'</div><div class="sub">'+fF(tL,dec)+' '+esc(sym)+' ('+(100-oP).toFixed(1)+'%)</div></div>'
       +'<div class="summary-card"><div class="label">Claimed / Claimable</div><div class="value"><span style="color:var(--red)">'+fN(tC,dec)+'</span> <span style="color:var(--text-muted)">/</span> <span style="color:var(--green)">'+fN(tCl,dec)+'</span></div><div class="sub">'+fF(tC,dec)+' / '+fF(tCl,dec)+'</div></div>'
-      +'<div class="summary-card yellow"><div class="label">Grand Total</div><div class="value">'+fN(gT,dec)+'</div><div class="sub">'+fF(gT,dec)+' '+sym+'</div></div>'
+      +'<div class="summary-card yellow"><div class="label">Grand Total</div><div class="value">'+fN(gT,dec)+'</div><div class="sub">'+fF(gT,dec)+' '+esc(sym)+'</div></div>'
     +'</div>'
 
     // Next release
@@ -476,12 +502,17 @@ function render(d) {
 function loadData() {
   showLoad('Connecting to Ethereum\u2026', 'Round-robin across '+RPC_LIST.length+' public RPCs');
 
-  vestingCall('getVestingContractTotal').then(function(r) {
+  // The three calls everything else is derived from go through quorum.
+  vestingCall('getVestingContractTotal', [], true).then(function(r) {
     var totalNum = Number(r[0]);
+    // An endpoint returning 2^256-1 here would otherwise loop fetchBatch forever.
+    if (!Number.isSafeInteger(totalNum) || totalNum < 0 || totalNum > 10000) {
+      throw new Error('Implausible vesting contract count reported by RPC');
+    }
     showLoad('Found '+totalNum+' vesting contracts', 'Fetching metadata\u2026');
 
     return Promise.all([
-      vestingCall('getTokenAddress'),
+      vestingCall('getTokenAddress', [], true),
       vestingCall('getTimeTGE'),
       vestingCall('isTGE')
     ]).then(function(meta) {
@@ -489,10 +520,19 @@ function loadData() {
 
       return Promise.all([
         erc20Call(tokenAddress,'symbol').catch(function(){return ['???'];}),
-        erc20Call(tokenAddress,'decimals').catch(function(){return [18];}),
+        // No fallback for decimals: a wrong value silently rescales every
+        // figure on the page by orders of magnitude. Fail visibly instead.
+        erc20Call(tokenAddress,'decimals', true),
         erc20Call(tokenAddress,'name').catch(function(){return ['Unknown'];})
       ]).then(function(tok) {
-        var tokenSymbol=String(tok[0][0]), tokenDecimals=Number(tok[1][0]), tokenName=String(tok[2][0]);
+        // name()/symbol() are free-form strings chosen by whichever endpoint
+        // answered. Clamp on ingest as well as escaping on output.
+        var tokenSymbol=String(tok[0][0]).replace(/[^\w.\-]/g,'').slice(0,12) || '???';
+        var tokenName=String(tok[2][0]).replace(/[^\w .\-]/g,'').slice(0,64) || 'Unknown';
+        var tokenDecimals=Number(tok[1][0]);
+        if (!Number.isInteger(tokenDecimals) || tokenDecimals < 0 || tokenDecimals > 36) {
+          throw new Error('Token reported an implausible decimals value');
+        }
         var BATCH=50, allVestings=[], rpcsUsed=0;
 
         function fetchBatch(offset) {
